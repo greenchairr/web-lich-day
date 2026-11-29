@@ -153,6 +153,33 @@ window.addEventListener("online", () => {
 loadOfflineSnapshot();
 syncOfflineStatus();
 
+const GUEST_FILTER_KEYS = {
+  room: "tkb_guest_room_filter",
+  teacher: "tkb_guest_teacher_filter",
+  subject: "tkb_guest_subject_filter"
+};
+const LAST_TEACHER_KEY = "tkb_last_teacher_name";
+
+function saveGuestFilterState() {
+  if (state.currentUser) return;
+  localStorage.setItem(GUEST_FILTER_KEYS.room, document.getElementById("roomFilter")?.value || "ALL");
+  localStorage.setItem(GUEST_FILTER_KEYS.teacher, document.getElementById("teacherFilter")?.value || "ALL");
+  localStorage.setItem(GUEST_FILTER_KEYS.subject, document.getElementById("subjectFilter")?.value || "ALL");
+}
+
+function clearSavedGuestFilters() {
+  Object.values(GUEST_FILTER_KEYS).forEach((k) => localStorage.removeItem(k));
+}
+
+["roomFilter", "teacherFilter", "subjectFilter"].forEach((id) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("change", () => {
+    saveGuestFilterState();
+    renderTimetable();
+  });
+});
+
 // ==========================================
 // 3. TỰ ĐỘNG DỌN LỊCH TẠM THỜI / BÁO NGHỈ SAU 23:00
 // ==========================================
@@ -219,7 +246,12 @@ function syncAuthUI(user) {
   }
   const authBtnDesktop = document.getElementById("authBtnDesktop");
   if (authBtnDesktop) {
-    authBtnDesktop.textContent = isLoggedIn ? "Đăng xuất" : "Đăng nhập";
+    const label = isLoggedIn ? "Đăng xuất" : "Đăng nhập";
+    authBtnDesktop.title = label;
+    authBtnDesktop.setAttribute("aria-label", label);
+    authBtnDesktop.innerHTML = isLoggedIn
+      ? `<svg class="w-[18px] h-[18px] text-red-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>`
+      : `<svg class="w-[18px] h-[18px] text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /></svg>`;
   }
 
   // Mobile FAB (+)
@@ -249,6 +281,13 @@ function syncAuthUI(user) {
 
 onAuthStateChanged(auth, (user) => {
   state.currentUser = user;
+  if (user) {
+    clearSavedGuestFilters();
+  } else {
+    syncRoomDropdowns();
+    syncTeacherDropdowns();
+    syncSubjectDropdowns();
+  }
   syncAuthUI(user);
   renderTimetable();
   renderHistoryList();
@@ -537,6 +576,7 @@ window.resetFilters = function () {
   document.getElementById("roomFilter").value = "ALL";
   document.getElementById("teacherFilter").value = "ALL";
   document.getElementById("subjectFilter").value = "ALL";
+  clearSavedGuestFilters();
   renderTimetable();
 };
 
@@ -968,7 +1008,12 @@ window.openLessonModal = function (lesson = null, defaultDay = TODAY_NAME, defau
   } else {
     document.getElementById("lessonModalTitle").textContent = "Đặt phòng học";
     document.getElementById("lessonId").value = "";
-    if (teacherSelect.options.length > 0) teacherSelect.selectedIndex = 0;
+    const lastTeacher = localStorage.getItem(LAST_TEACHER_KEY);
+    if (lastTeacher && [...teacherSelect.options].some((o) => o.value === lastTeacher)) {
+      teacherSelect.value = lastTeacher;
+    } else if (teacherSelect.options.length > 0) {
+      teacherSelect.selectedIndex = 0;
+    }
     roomSelect.value = prefillOptions?.room || state.roomsList[0]?.name || "";
     subjectSelect.value = "";
     document.getElementById("dayInput").value = defaultDay || state.selectedMobileDay || TODAY_NAME;
@@ -1069,6 +1114,9 @@ window.saveLesson = async function (e) {
       const createdRef = await addDoc(lessonsRef, payload);
       await writeActivityLog("create", payload, "", createdRef.id);
       showToast("Đã đặt phòng thành công!", "success");
+    }
+    if (teacherName) {
+      localStorage.setItem(LAST_TEACHER_KEY, teacherName);
     }
     window.closeLessonModal();
   } catch (err) {

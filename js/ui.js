@@ -195,13 +195,8 @@ export function syncRoomDropdowns() {
   const filterSelect = document.getElementById("roomFilter");
   const bookingSelect = document.getElementById("roomSelectInput");
   if (!filterSelect || !bookingSelect) return;
-
-  const savedFilter = localStorage.getItem("tkb_guest_room_filter");
-  if (savedFilter && filterSelect.value === "ALL") {
-    filterSelect.value = savedFilter;
-  }
   const currentFilter = filterSelect.value;
-  
+
   const bookedRoomNames = [...new Set(state.lessons.map(l => l.room).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "vi"));
 
@@ -212,7 +207,9 @@ export function syncRoomDropdowns() {
     opt.textContent = roomName;
     filterSelect.appendChild(opt);
   });
-  filterSelect.value = bookedRoomNames.includes(currentFilter) ? currentFilter : "ALL";
+  const savedFilter = !state.currentUser ? localStorage.getItem("tkb_guest_room_filter") : null;
+  const desiredFilter = (currentFilter !== "ALL") ? currentFilter : (savedFilter || "ALL");
+  filterSelect.value = bookedRoomNames.includes(desiredFilter) ? desiredFilter : "ALL";
 
   bookingSelect.innerHTML = "";
   state.roomsList.forEach(room => {
@@ -227,10 +224,6 @@ export function syncTeacherDropdowns() {
   const filterSelect = document.getElementById("teacherFilter");
   const bookingSelect = document.getElementById("teacherSelectInput");
   if (!filterSelect || !bookingSelect) return;
-  const savedFilter = localStorage.getItem("tkb_guest_teacher_filter");
-  if (savedFilter && filterSelect.value === "ALL") {
-    filterSelect.value = savedFilter;
-  }
   const currentFilter = filterSelect.value;
 
   const bookedTeachers = [...new Set(state.lessons.map(l => l.teacherName).filter(Boolean))]
@@ -243,7 +236,9 @@ export function syncTeacherDropdowns() {
     opt.textContent = name;
     filterSelect.appendChild(opt);
   });
-  filterSelect.value = bookedTeachers.includes(currentFilter) ? currentFilter : "ALL";
+  const savedFilter = !state.currentUser ? localStorage.getItem("tkb_guest_teacher_filter") : null;
+  const desiredFilter = (currentFilter !== "ALL") ? currentFilter : (savedFilter || "ALL");
+  filterSelect.value = bookedTeachers.includes(desiredFilter) ? desiredFilter : "ALL";
 
   const managedTeachers = [...new Set(state.teachersList.map(t => t.name).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "vi"));
@@ -265,10 +260,6 @@ export function syncSubjectDropdowns() {
   const filterSelect = document.getElementById("subjectFilter");
   const bookingSelect = document.getElementById("subjectSelectInput");
   if (!filterSelect || !bookingSelect) return;
-  const savedFilter = localStorage.getItem("tkb_guest_subject_filter");
-  if (savedFilter && filterSelect.value === "ALL") {
-    filterSelect.value = savedFilter;
-  }
   const currentFilter = filterSelect.value;
 
   const bookedSubjects = [...new Set(state.lessons.map(l => l.subject).filter(Boolean))]
@@ -281,7 +272,9 @@ export function syncSubjectDropdowns() {
     opt.textContent = subName;
     filterSelect.appendChild(opt);
   });
-  filterSelect.value = bookedSubjects.includes(currentFilter) ? currentFilter : "ALL";
+  const savedFilter = !state.currentUser ? localStorage.getItem("tkb_guest_subject_filter") : null;
+  const desiredFilter = (currentFilter !== "ALL") ? currentFilter : (savedFilter || "ALL");
+  filterSelect.value = bookedSubjects.includes(desiredFilter) ? desiredFilter : "ALL";
 
   const managedSubjects = [...new Set(state.subjectsList.map(s => s.name).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "vi"));
