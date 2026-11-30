@@ -336,14 +336,14 @@ export function renderTimetable() {
       tr.className = "divide-x divide-slate-200";
 
       const timeTd = document.createElement("td");
-      timeTd.className = "py-3 px-2 text-center text-sm font-semibold text-slate-600 bg-slate-50/60 align-top";
+      timeTd.className = "py-2 px-1 text-center text-xs xl:text-sm font-semibold text-slate-600 bg-slate-50/60 align-top";
       timeTd.textContent = formatHour(hour);
       tr.appendChild(timeTd);
 
       DAYS.forEach(day => {
         const td = document.createElement("td");
         const isToday = day === todayName;
-        td.className = `p-2 align-top min-h-[68px] transition ${
+        td.className = `p-1 xl:p-2 align-top min-h-[64px] transition ${
           isToday
             ? (state.currentUser ? "bg-amber-50/40 hover:bg-amber-50/80 cursor-pointer" : "bg-amber-50/35")
             : (state.currentUser ? "hover:bg-slate-50 cursor-pointer" : "")
@@ -368,7 +368,7 @@ export function renderTimetable() {
           const { endHour, badgesHtml, cardStateClass, textStateClass } = getLessonStatusMeta(lesson);
           const displayNote = ((lesson.status === "off") && isLessonStatusExpired(lesson)) ? "" : (lesson.note || "");
 
-          card.className = `p-2.5 rounded-xl border text-left transition ${theme.card} ${cardStateClass} ${state.currentUser ? "cursor-pointer shadow-2xs" : ""}`;
+          card.className = `p-1.5 xl:p-2.5 rounded-xl border text-left transition ${theme.card} ${cardStateClass} ${state.currentUser ? "cursor-pointer shadow-2xs" : ""}`;
           if (state.currentUser) {
             card.onclick = (e) => {
               e.stopPropagation();
@@ -377,14 +377,14 @@ export function renderTimetable() {
           }
 
           card.innerHTML = `
-            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
-              <span class="text-xs font-bold px-2 py-0.5 rounded-md truncate max-w-full ${theme.badge}">${escapeHtml(lesson.room)}</span>
-              <span class="text-xs font-medium opacity-80 whitespace-nowrap">${formatHour(lesson.startHour)}–${formatHour(endHour)}</span>
+            <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+              <span class="text-[11px] xl:text-xs font-bold px-1.5 xl:px-2 py-0.5 rounded-md truncate max-w-full ${theme.badge}">${escapeHtml(lesson.room)}</span>
+              <span class="text-[11px] xl:text-xs font-medium opacity-80 whitespace-nowrap">${formatHour(lesson.startHour)}–${formatHour(endHour)}</span>
             </div>
-            ${badgesHtml ? `<div class="flex flex-wrap gap-1 mb-1.5">${badgesHtml}</div>` : ""}
-            <div class="font-bold text-sm leading-snug ${textStateClass}">${escapeHtml(lesson.teacherName)}</div>
-            ${lesson.subject ? `<div class="text-xs opacity-85 truncate mt-0.5 ${textStateClass}">${escapeHtml(lesson.subject)}</div>` : ""}
-            ${displayNote ? `<div class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-white/85 text-slate-800 border border-black/10 max-w-full">${ICON_NOTE}<span class="truncate">${escapeHtml(displayNote)}</span></div>` : ""}
+            ${badgesHtml ? `<div class="flex flex-wrap gap-1 mb-1">${badgesHtml}</div>` : ""}
+            <div class="font-bold text-xs xl:text-sm leading-snug break-words ${textStateClass}">${escapeHtml(lesson.teacherName)}</div>
+            ${lesson.subject ? `<div class="text-[11px] xl:text-xs opacity-85 truncate mt-0.5 ${textStateClass}">${escapeHtml(lesson.subject)}</div>` : ""}
+            ${displayNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[11px] xl:text-xs font-medium px-1.5 py-0.5 rounded-md bg-white/85 text-slate-800 border border-black/10 max-w-full">${ICON_NOTE}<span class="truncate">${escapeHtml(displayNote)}</span></div>` : ""}
           `;
           stack.appendChild(card);
         });
