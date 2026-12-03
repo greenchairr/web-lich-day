@@ -157,7 +157,9 @@ export const state = {
   subjectsList: [],
   logsList: [],
   currentUser: null,
-  selectedMobileDay: TODAY_NAME
+  selectedMobileDay: TODAY_NAME,
+  selectedSubjects: [],
+  selectedTeachers: []
 };
 
 export function formatHour(hourFloat) {
@@ -192,24 +194,8 @@ export function initHourOptions() {
 }
 
 export function syncRoomDropdowns() {
-  const filterSelect = document.getElementById("roomFilter");
   const bookingSelect = document.getElementById("roomSelectInput");
-  if (!filterSelect || !bookingSelect) return;
-  const currentFilter = filterSelect.value;
-
-  const bookedRoomNames = [...new Set(state.lessons.map(l => l.room).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, "vi"));
-
-  filterSelect.innerHTML = `<option value="ALL">Tất cả các phòng</option>`;
-  bookedRoomNames.forEach(roomName => {
-    const opt = document.createElement("option");
-    opt.value = roomName;
-    opt.textContent = roomName;
-    filterSelect.appendChild(opt);
-  });
-  const savedFilter = !state.currentUser ? localStorage.getItem("tkb_guest_room_filter") : null;
-  const desiredFilter = (currentFilter !== "ALL") ? currentFilter : (savedFilter || "ALL");
-  filterSelect.value = bookedRoomNames.includes(desiredFilter) ? desiredFilter : "ALL";
+  if (!bookingSelect) return;
 
   bookingSelect.innerHTML = "";
   state.roomsList.forEach(room => {
@@ -221,27 +207,52 @@ export function syncRoomDropdowns() {
 }
 
 export function syncTeacherDropdowns() {
-  const filterSelect = document.getElementById("teacherFilter");
+  const checkboxList = document.getElementById("teacherCheckboxList");
   const bookingSelect = document.getElementById("teacherSelectInput");
-  if (!filterSelect || !bookingSelect) return;
-  const currentFilter = filterSelect.value;
+  if (!bookingSelect) return;
 
   const bookedTeachers = [...new Set(state.lessons.map(l => l.teacherName).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "vi"));
-
-  filterSelect.innerHTML = `<option value="ALL">Tất cả Giáo Viên</option>`;
-  bookedTeachers.forEach(name => {
-    const opt = document.createElement("option");
-    opt.value = name;
-    opt.textContent = name;
-    filterSelect.appendChild(opt);
-  });
-  const savedFilter = !state.currentUser ? localStorage.getItem("tkb_guest_teacher_filter") : null;
-  const desiredFilter = (currentFilter !== "ALL") ? currentFilter : (savedFilter || "ALL");
-  filterSelect.value = bookedTeachers.includes(desiredFilter) ? desiredFilter : "ALL";
-
   const managedTeachers = [...new Set(state.teachersList.map(t => t.name).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "vi"));
+  const allTeacherNames = [...new Set([...bookedTeachers, ...managedTeachers])]
+    .sort((a, b) => a.localeCompare(b, "vi"));
+
+  if (!state.currentUser && (!state.selectedTeachers || state.selectedTeachers.length === 0)) {
+    try {
+      const raw = localStorage.getItem("tkb_guest_teacher_filter");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          state.selectedTeachers = parsed.filter(Boolean);
+        } else if (typeof parsed === "string" && parsed && parsed !== "ALL") {
+          state.selectedTeachers = [parsed];
+        }
+      }
+    } catch (_) {}
+  }
+
+  state.selectedTeachers = (state.selectedTeachers || []).filter(name => allTeacherNames.includes(name));
+
+  if (checkboxList) {
+    if (allTeacherNames.length === 0) {
+      checkboxList.innerHTML = `<div class="py-3 text-center text-xs text-slate-400">Chưa có giáo viên nào.</div>`;
+    } else {
+      checkboxList.innerHTML = allTeacherNames.map((tName, idx) => {
+        const checked = state.selectedTeachers.includes(tName);
+        const inputId = `tch-chk-${idx}`;
+        const safeArg = escapeHtml(tName).replace(/'/g, "&#39;");
+        return `
+          <label for="${inputId}" class="flex items-center gap-2.5 py-2 px-2 rounded-lg hover:bg-slate-50 cursor-pointer select-none text-sm text-slate-800">
+            <input id="${inputId}" type="checkbox" ${checked ? "checked" : ""} onchange="toggleTeacherSelection('${safeArg}', this.checked)"
+              class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 shrink-0" />
+            <span class="truncate">${escapeHtml(tName)}</span>
+          </label>
+        `;
+      }).join("");
+    }
+  }
+  updateTeacherFilterLabel();
 
   bookingSelect.innerHTML = "";
   if (managedTeachers.length === 0) {
@@ -256,28 +267,82 @@ export function syncTeacherDropdowns() {
   }
 }
 
+export function updateTeacherFilterLabel() {
+  const labelEl = document.getElementById("teacherFilterLabel");
+  if (!labelEl) return;
+  const selected = state.selectedTeachers || [];
+  if (selected.length === 0) {
+    labelEl.textContent = "Tất cả giáo viên";
+  } else if (selected.length === 1) {
+    labelEl.textContent = selected[0];
+  } else if (selected.length === 2) {
+    labelEl.textContent = `${selected[0]}, ${selected[1]}`;
+  } else {
+    labelEl.textContent = `${selected[0]} +${selected.length - 1}`;
+  }
+}
+
+export function updateSubjectFilterLabel() {
+  const labelEl = document.getElementById("subjectFilterLabel");
+  if (!labelEl) return;
+  const selected = state.selectedSubjects || [];
+  if (selected.length === 0) {
+    labelEl.textContent = "Tất cả môn học";
+  } else if (selected.length === 1) {
+    labelEl.textContent = selected[0];
+  } else if (selected.length === 2) {
+    labelEl.textContent = `${selected[0]}, ${selected[1]}`;
+  } else {
+    labelEl.textContent = `${selected[0]} +${selected.length - 1}`;
+  }
+}
+
 export function syncSubjectDropdowns() {
-  const filterSelect = document.getElementById("subjectFilter");
+  const checkboxList = document.getElementById("subjectCheckboxList");
   const bookingSelect = document.getElementById("subjectSelectInput");
-  if (!filterSelect || !bookingSelect) return;
-  const currentFilter = filterSelect.value;
+  if (!bookingSelect) return;
 
   const bookedSubjects = [...new Set(state.lessons.map(l => l.subject).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "vi"));
-
-  filterSelect.innerHTML = `<option value="ALL">Tất cả môn học</option>`;
-  bookedSubjects.forEach(subName => {
-    const opt = document.createElement("option");
-    opt.value = subName;
-    opt.textContent = subName;
-    filterSelect.appendChild(opt);
-  });
-  const savedFilter = !state.currentUser ? localStorage.getItem("tkb_guest_subject_filter") : null;
-  const desiredFilter = (currentFilter !== "ALL") ? currentFilter : (savedFilter || "ALL");
-  filterSelect.value = bookedSubjects.includes(desiredFilter) ? desiredFilter : "ALL";
-
   const managedSubjects = [...new Set(state.subjectsList.map(s => s.name).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "vi"));
+  const allSubjectNames = [...new Set([...bookedSubjects, ...managedSubjects])]
+    .sort((a, b) => a.localeCompare(b, "vi"));
+
+  if (!state.currentUser && (!state.selectedSubjects || state.selectedSubjects.length === 0)) {
+    try {
+      const raw = localStorage.getItem("tkb_guest_subject_filter");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          state.selectedSubjects = parsed.filter(Boolean);
+        } else if (typeof parsed === "string" && parsed && parsed !== "ALL") {
+          state.selectedSubjects = [parsed];
+        }
+      }
+    } catch (_) {}
+  }
+
+  state.selectedSubjects = (state.selectedSubjects || []).filter(name => allSubjectNames.includes(name));
+
+  if (checkboxList) {
+    if (allSubjectNames.length === 0) {
+      checkboxList.innerHTML = `<div class="py-4 text-center text-xs text-slate-400">Chưa có môn học nào.</div>`;
+    } else {
+      checkboxList.innerHTML = allSubjectNames.map((subName, idx) => {
+        const checked = state.selectedSubjects.includes(subName);
+        const inputId = `subj-chk-${idx}`;
+        return `
+          <label for="${inputId}" class="flex items-center gap-2.5 py-2 px-2 rounded-lg hover:bg-slate-50 cursor-pointer select-none text-sm text-slate-800">
+            <input id="${inputId}" type="checkbox" ${checked ? "checked" : ""} onchange="toggleSubjectSelection('${escapeHtml(subName).replace(/'/g, "&#39;")}', this.checked)"
+              class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 shrink-0" />
+            <span class="truncate">${escapeHtml(subName)}</span>
+          </label>
+        `;
+      }).join("");
+    }
+  }
+  updateSubjectFilterLabel();
 
   bookingSelect.innerHTML = `<option value="">-- Không chọn môn --</option>`;
   managedSubjects.forEach(name => {
@@ -289,11 +354,12 @@ export function syncSubjectDropdowns() {
 }
 
 export function renderTimetable() {
-  const roomFilter = document.getElementById("roomFilter")?.value || "ALL";
-  const teacherFilter = document.getElementById("teacherFilter")?.value || "ALL";
-  const subjectFilter = document.getElementById("subjectFilter")?.value || "ALL";
+  const selectedSubjects = state.selectedSubjects || [];
+  const selectedTeachers = state.selectedTeachers || [];
 
-  const activeCount = [roomFilter, teacherFilter, subjectFilter].filter(v => v !== "ALL").length;
+  const activeCount =
+    (selectedTeachers.length > 0 ? 1 : 0) +
+    (selectedSubjects.length > 0 ? 1 : 0);
   const filterBadge = document.getElementById("activeFilterBadge");
   const resetBtn = document.getElementById("resetFilterBtn");
   if (filterBadge) {
@@ -306,9 +372,8 @@ export function renderTimetable() {
 
   const filtered = state.lessons.filter(l => {
     if (getEffectiveStatus(l) === "expired_makeup") return false;
-    if (roomFilter !== "ALL" && l.room !== roomFilter) return false;
-    if (teacherFilter !== "ALL" && l.teacherName !== teacherFilter) return false;
-    if (subjectFilter !== "ALL" && (l.subject || "") !== subjectFilter) return false;
+    if (selectedSubjects.length > 0 && !selectedSubjects.includes(l.subject || "")) return false;
+    if (selectedTeachers.length > 0 && !selectedTeachers.includes(l.teacherName || "")) return false;
     return true;
   });
 

@@ -27,7 +27,9 @@ import {
   getVietnamNowInfo,
   isLessonStatusExpired,
   getEffectiveStatus,
-  isOffSlotClaimed
+  isOffSlotClaimed,
+  updateSubjectFilterLabel,
+  updateTeacherFilterLabel
 } from "./ui.js";
 
 // ==========================================
@@ -154,7 +156,6 @@ loadOfflineSnapshot();
 syncOfflineStatus();
 
 const GUEST_FILTER_KEYS = {
-  room: "tkb_guest_room_filter",
   teacher: "tkb_guest_teacher_filter",
   subject: "tkb_guest_subject_filter"
 };
@@ -162,22 +163,134 @@ const LAST_TEACHER_KEY = "tkb_last_teacher_name";
 
 function saveGuestFilterState() {
   if (state.currentUser) return;
-  localStorage.setItem(GUEST_FILTER_KEYS.room, document.getElementById("roomFilter")?.value || "ALL");
-  localStorage.setItem(GUEST_FILTER_KEYS.teacher, document.getElementById("teacherFilter")?.value || "ALL");
-  localStorage.setItem(GUEST_FILTER_KEYS.subject, document.getElementById("subjectFilter")?.value || "ALL");
+  localStorage.setItem(GUEST_FILTER_KEYS.teacher, JSON.stringify(state.selectedTeachers || []));
+  localStorage.setItem(GUEST_FILTER_KEYS.subject, JSON.stringify(state.selectedSubjects || []));
 }
 
 function clearSavedGuestFilters() {
   Object.values(GUEST_FILTER_KEYS).forEach((k) => localStorage.removeItem(k));
+  localStorage.removeItem("tkb_guest_room_filter");
 }
 
-["roomFilter", "teacherFilter", "subjectFilter"].forEach((id) => {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.addEventListener("change", () => {
-    saveGuestFilterState();
-    renderTimetable();
-  });
+window.toggleTeacherDropdown = function (e) {
+  e?.stopPropagation();
+  const menu = document.getElementById("teacherFilterMenu");
+  const btn = document.getElementById("teacherFilterBtn");
+  if (!menu) return;
+  const isOpen = !menu.classList.contains("hidden");
+  if (isOpen) {
+    window.closeTeacherDropdown();
+  } else {
+    window.closeSubjectDropdown();
+    menu.classList.remove("hidden");
+    btn?.setAttribute("aria-expanded", "true");
+    pushUiHistoryState("teacherDropdown");
+  }
+};
+
+window.closeTeacherDropdown = function (fromPopstate = false) {
+  const menu = document.getElementById("teacherFilterMenu");
+  const btn = document.getElementById("teacherFilterBtn");
+  if (menu && !menu.classList.contains("hidden")) {
+    menu.classList.add("hidden");
+    btn?.setAttribute("aria-expanded", "false");
+    if (!fromPopstate) popUiHistoryState("teacherDropdown");
+  }
+};
+
+window.toggleSubjectDropdown = function (e) {
+  e?.stopPropagation();
+  const menu = document.getElementById("subjectFilterMenu");
+  const btn = document.getElementById("subjectFilterBtn");
+  if (!menu) return;
+  const isOpen = !menu.classList.contains("hidden");
+  if (isOpen) {
+    window.closeSubjectDropdown();
+  } else {
+    window.closeTeacherDropdown();
+    menu.classList.remove("hidden");
+    btn?.setAttribute("aria-expanded", "true");
+    pushUiHistoryState("subjectDropdown");
+  }
+};
+
+window.closeSubjectDropdown = function (fromPopstate = false) {
+  const menu = document.getElementById("subjectFilterMenu");
+  const btn = document.getElementById("subjectFilterBtn");
+  if (menu && !menu.classList.contains("hidden")) {
+    menu.classList.add("hidden");
+    btn?.setAttribute("aria-expanded", "false");
+    if (!fromPopstate) popUiHistoryState("subjectDropdown");
+  }
+};
+
+window.toggleTeacherSelection = function (teacherName, checked) {
+  const current = new Set(state.selectedTeachers || []);
+  if (checked) current.add(teacherName);
+  else current.delete(teacherName);
+  state.selectedTeachers = [...current];
+  updateTeacherFilterLabel();
+  saveGuestFilterState();
+  renderTimetable();
+};
+
+window.selectAllTeachersFilter = function () {
+  const allTeacherNames = [...new Set([
+    ...state.lessons.map(l => l.teacherName).filter(Boolean),
+    ...state.teachersList.map(t => t.name).filter(Boolean)
+  ])].sort((a, b) => a.localeCompare(b, "vi"));
+  state.selectedTeachers = allTeacherNames;
+  syncTeacherDropdowns();
+  saveGuestFilterState();
+  renderTimetable();
+};
+
+window.clearTeachersFilter = function () {
+  state.selectedTeachers = [];
+  syncTeacherDropdowns();
+  saveGuestFilterState();
+  renderTimetable();
+};
+
+window.toggleSubjectSelection = function (subjectName, checked) {
+  const current = new Set(state.selectedSubjects || []);
+  if (checked) current.add(subjectName);
+  else current.delete(subjectName);
+  state.selectedSubjects = [...current];
+  updateSubjectFilterLabel();
+  saveGuestFilterState();
+  renderTimetable();
+};
+
+window.selectAllSubjectsFilter = function () {
+  const allSubNames = [...new Set([
+    ...state.lessons.map(l => l.subject).filter(Boolean),
+    ...state.subjectsList.map(s => s.name).filter(Boolean)
+  ])].sort((a, b) => a.localeCompare(b, "vi"));
+  state.selectedSubjects = allSubNames;
+  syncSubjectDropdowns();
+  saveGuestFilterState();
+  renderTimetable();
+};
+
+window.clearSubjectsFilter = function () {
+  state.selectedSubjects = [];
+  syncSubjectDropdowns();
+  saveGuestFilterState();
+  renderTimetable();
+};
+
+document.addEventListener("click", (e) => {
+  const tWrap = document.getElementById("teacherMultiFilterWrap");
+  const tMenu = document.getElementById("teacherFilterMenu");
+  if (tMenu && !tMenu.classList.contains("hidden") && tWrap && !tWrap.contains(e.target)) {
+    window.closeTeacherDropdown();
+  }
+  const sWrap = document.getElementById("subjectMultiFilterWrap");
+  const sMenu = document.getElementById("subjectFilterMenu");
+  if (sMenu && !sMenu.classList.contains("hidden") && sWrap && !sWrap.contains(e.target)) {
+    window.closeSubjectDropdown();
+  }
 });
 
 // ==========================================
@@ -436,6 +549,7 @@ async function writeActivityLog(action, lessonData, detail = "", lessonId = "") 
 // 7. NGĂN KÉO PHẢI, HƯỚNG DẪN & CHỌN NHANH CA BÁO NGHỈ
 // ==========================================
 window.openRightDrawer = function () {
+  pushUiHistoryState("rightDrawer");
   document.getElementById("rightDrawerBackdrop")?.classList.remove("hidden");
   const drawer = document.getElementById("rightDrawer");
   if (drawer) {
@@ -444,7 +558,8 @@ window.openRightDrawer = function () {
   }
 };
 
-window.closeRightDrawer = function () {
+window.closeRightDrawer = function (fromPopstate = false) {
+  if (!fromPopstate) popUiHistoryState("rightDrawer");
   document.getElementById("rightDrawerBackdrop")?.classList.add("hidden");
   const drawer = document.getElementById("rightDrawer");
   if (drawer) {
@@ -492,13 +607,15 @@ window.openHelpModal = function () {
   if (!modal) return;
   modal.classList.remove("hidden");
   modal.classList.add("flex");
+  pushUiHistoryState("helpModal");
 };
 
-window.closeHelpModal = function () {
+window.closeHelpModal = function (fromPopstate = false) {
   const modal = document.getElementById("helpModal");
-  if (!modal) return;
+  if (!modal || modal.classList.contains("hidden")) return;
   modal.classList.add("hidden");
   modal.classList.remove("flex");
+  if (!fromPopstate) popUiHistoryState("helpModal");
 };
 
 let pendingOffLesson = null;
@@ -524,17 +641,20 @@ window.handleLessonCardClick = function (lesson) {
     const modal = document.getElementById("offSlotChoiceModal");
     modal?.classList.remove("hidden");
     modal?.classList.add("flex");
+    pushUiHistoryState("offSlotChoiceModal");
     return;
   }
 
   window.openLessonModal(lesson);
 };
 
-window.closeOffSlotChoiceModal = function () {
-  pendingOffLesson = null;
+window.closeOffSlotChoiceModal = function (fromPopstate = false) {
   const modal = document.getElementById("offSlotChoiceModal");
+  const wasOpen = modal && !modal.classList.contains("hidden");
+  pendingOffLesson = null;
   modal?.classList.add("hidden");
   modal?.classList.remove("flex");
+  if (wasOpen && !fromPopstate) popUiHistoryState("offSlotChoiceModal");
 };
 
 window.bookFreedOffSlot = function () {
@@ -552,6 +672,121 @@ window.editOriginalOffSlot = function () {
   const target = pendingOffLesson;
   window.closeOffSlotChoiceModal();
   if (target) window.openLessonModal(target);
+};
+
+
+// ==========================================
+// 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI CREDIT
+// ==========================================
+const APP_VERSION = "v2.7";
+const uiHistoryStack = [];
+let ignoringPopstate = false;
+
+function pushUiHistoryState(layerName) {
+  if (ignoringPopstate) return;
+  uiHistoryStack.push(layerName);
+  try {
+    history.pushState({ tkbLayer: layerName, idx: uiHistoryStack.length }, "");
+  } catch (_) {}
+}
+
+function popUiHistoryState(layerName) {
+  if (ignoringPopstate) return;
+  const idx = uiHistoryStack.lastIndexOf(layerName);
+  if (idx !== -1) {
+    uiHistoryStack.splice(idx, 1);
+    if (history.state && history.state.tkbLayer) {
+      try {
+        history.back();
+      } catch (_) {}
+    }
+  }
+}
+
+function closeTopUiLayerFromPopstate() {
+  const appDialog = document.getElementById("appDialogModal");
+  if (appDialog && !appDialog.classList.contains("hidden")) {
+    const cancelBtn = document.getElementById("appDialogCancelBtn");
+    const okBtn = document.getElementById("appDialogOkBtn");
+    if (cancelBtn && !cancelBtn.classList.contains("hidden")) cancelBtn.click();
+    else if (okBtn) okBtn.click();
+    return true;
+  }
+
+  const confirmDel = document.getElementById("confirmDeleteModal");
+  if (confirmDel && !confirmDel.classList.contains("hidden")) {
+    window.closeConfirmDeleteModal?.(true);
+    return true;
+  }
+
+  const layers = [
+    ["renameModal", () => window.closeRenameModal?.(true)],
+    ["offSlotChoiceModal", () => window.closeOffSlotChoiceModal?.(true)],
+    ["creditModal", () => window.closeCreditModal?.(true)],
+    ["helpModal", () => window.closeHelpModal?.(true)],
+    ["lessonModal", () => window.closeLessonModal?.(true)],
+    ["manageModal", () => window.closeManageModal?.(true)],
+    ["historyModal", () => window.closeHistoryModal?.(true)],
+    ["loginModal", () => window.closeLoginModal?.(true)],
+    ["teacherFilterMenu", () => window.closeTeacherDropdown?.(true)],
+    ["subjectFilterMenu", () => window.closeSubjectDropdown?.(true)]
+  ];
+
+  for (const [id, closeFn] of layers) {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains("hidden")) {
+      closeFn();
+      return true;
+    }
+  }
+
+  const drawerBackdrop = document.getElementById("rightDrawerBackdrop");
+  if (drawerBackdrop && !drawerBackdrop.classList.contains("hidden")) {
+    window.closeRightDrawer?.(true);
+    return true;
+  }
+
+  return false;
+}
+
+try {
+  if (!history.state || !history.state.tkbGuard) {
+    history.replaceState({ tkbGuard: true }, "");
+  }
+} catch (_) {}
+
+window.addEventListener("popstate", () => {
+  ignoringPopstate = true;
+  if (uiHistoryStack.length > 0) {
+    uiHistoryStack.pop();
+  }
+  const closedAny = closeTopUiLayerFromPopstate();
+  if (!closedAny) {
+    try {
+      history.pushState({ tkbGuard: true }, "");
+    } catch (_) {}
+  }
+  setTimeout(() => {
+    ignoringPopstate = false;
+  }, 40);
+});
+
+window.openCreditModal = function () {
+  const verEl = document.getElementById("creditVersionText");
+  if (verEl) verEl.textContent = APP_VERSION;
+  const modal = document.getElementById("creditModal");
+  if (!modal) return;
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+  pushUiHistoryState("creditModal");
+};
+
+window.closeCreditModal = function (fromPopstate = false) {
+  const modal = document.getElementById("creditModal");
+  if (!modal || modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+  if (!fromPopstate) popUiHistoryState("creditModal");
 };
 
 // ==========================================
@@ -573,9 +808,10 @@ window.toggleMobileFilter = function () {
 };
 
 window.resetFilters = function () {
-  document.getElementById("roomFilter").value = "ALL";
-  document.getElementById("teacherFilter").value = "ALL";
-  document.getElementById("subjectFilter").value = "ALL";
+  state.selectedSubjects = [];
+  state.selectedTeachers = [];
+  syncSubjectDropdowns();
+  syncTeacherDropdowns();
   clearSavedGuestFilters();
   renderTimetable();
 };
@@ -594,12 +830,16 @@ window.openLoginModal = function () {
   document.getElementById("loginError").classList.add("hidden");
   document.getElementById("loginModal").classList.remove("hidden");
   document.getElementById("loginModal").classList.add("flex");
+  pushUiHistoryState("loginModal");
   setTimeout(() => document.getElementById("loginEmail")?.focus(), 50);
 };
 
-window.closeLoginModal = function () {
-  document.getElementById("loginModal").classList.add("hidden");
-  document.getElementById("loginModal").classList.remove("flex");
+window.closeLoginModal = function (fromPopstate = false) {
+  const modal = document.getElementById("loginModal");
+  if (modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+  if (!fromPopstate) popUiHistoryState("loginModal");
 };
 
 window.submitLogin = async function (e) {
@@ -636,11 +876,15 @@ window.openHistoryModal = function () {
   renderHistoryList();
   document.getElementById("historyModal").classList.remove("hidden");
   document.getElementById("historyModal").classList.add("flex");
+  pushUiHistoryState("historyModal");
 };
 
-window.closeHistoryModal = function () {
-  document.getElementById("historyModal").classList.add("hidden");
-  document.getElementById("historyModal").classList.remove("flex");
+window.closeHistoryModal = function (fromPopstate = false) {
+  const modal = document.getElementById("historyModal");
+  if (modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+  if (!fromPopstate) popUiHistoryState("historyModal");
 };
 
 window.restoreFromLog = async function (logId) {
@@ -722,11 +966,15 @@ window.openManageModal = function () {
   }
   document.getElementById("manageModal").classList.remove("hidden");
   document.getElementById("manageModal").classList.add("flex");
+  pushUiHistoryState("manageModal");
 };
 
-window.closeManageModal = function () {
-  document.getElementById("manageModal").classList.add("hidden");
-  document.getElementById("manageModal").classList.remove("flex");
+window.closeManageModal = function (fromPopstate = false) {
+  const modal = document.getElementById("manageModal");
+  if (modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+  if (!fromPopstate) popUiHistoryState("manageModal");
 };
 
 window.switchManageTab = function (tab) {
@@ -803,11 +1051,13 @@ window.addSubjectItem = async function (e) {
 
 let pendingRename = null;
 
-window.closeRenameModal = function () {
-  pendingRename = null;
+window.closeRenameModal = function (fromPopstate = false) {
   const modal = document.getElementById("renameModal");
+  const wasOpen = !modal.classList.contains("hidden");
+  pendingRename = null;
   modal.classList.add("hidden");
   modal.classList.remove("flex");
+  if (wasOpen && !fromPopstate) popUiHistoryState("renameModal");
 };
 
 window.renameManageItem = function (colName, id) {
@@ -832,6 +1082,7 @@ window.renameManageItem = function (colName, id) {
   const modal = document.getElementById("renameModal");
   modal.classList.remove("hidden");
   modal.classList.add("flex");
+  pushUiHistoryState("renameModal");
   setTimeout(() => { input.focus(); input.select(); }, 50);
 };
 
@@ -1037,11 +1288,15 @@ window.openLessonModal = function (lesson = null, defaultDay = TODAY_NAME, defau
 
   document.getElementById("lessonModal").classList.remove("hidden");
   document.getElementById("lessonModal").classList.add("flex");
+  pushUiHistoryState("lessonModal");
 };
 
-window.closeLessonModal = function () {
-  document.getElementById("lessonModal").classList.add("hidden");
-  document.getElementById("lessonModal").classList.remove("flex");
+window.closeLessonModal = function (fromPopstate = false) {
+  const modal = document.getElementById("lessonModal");
+  if (modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+  if (!fromPopstate) popUiHistoryState("lessonModal");
 };
 
 window.saveLesson = async function (e) {
@@ -1147,6 +1402,8 @@ window.deleteLesson = async function () {
 // 11. ĐỒNG HỒ INTERNET & PHÍM TẮT ESC
 // ==========================================
 syncInternetClock().then(() => {
+  const { dayName } = getVietnamNowInfo();
+  if (DAYS.includes(dayName)) state.selectedMobileDay = dayName;
   renderTimetable();
   cleanupExpiredLessons();
 });
@@ -1176,11 +1433,14 @@ document.addEventListener("keydown", (e) => {
   const modalClosers = [
     ["renameModal", () => window.closeRenameModal?.()],
     ["offSlotChoiceModal", () => window.closeOffSlotChoiceModal?.()],
+    ["creditModal", () => window.closeCreditModal?.()],
     ["helpModal", () => window.closeHelpModal?.()],
     ["lessonModal", () => window.closeLessonModal?.()],
     ["manageModal", () => window.closeManageModal?.()],
     ["historyModal", () => window.closeHistoryModal?.()],
-    ["loginModal", () => window.closeLoginModal?.()]
+    ["loginModal", () => window.closeLoginModal?.()],
+    ["teacherFilterMenu", () => window.closeTeacherDropdown?.()],
+    ["subjectFilterMenu", () => window.closeSubjectDropdown?.()]
   ];
 
   for (const [id, closeFn] of modalClosers) {
