@@ -174,6 +174,7 @@ function clearSavedGuestFilters() {
 
 window.toggleTeacherDropdown = function (e) {
   e?.stopPropagation();
+  e?.stopImmediatePropagation?.();
   const menu = document.getElementById("teacherFilterMenu");
   const btn = document.getElementById("teacherFilterBtn");
   if (!menu) return;
@@ -200,6 +201,7 @@ window.closeTeacherDropdown = function (fromPopstate = false) {
 
 window.toggleSubjectDropdown = function (e) {
   e?.stopPropagation();
+  e?.stopImmediatePropagation?.();
   const menu = document.getElementById("subjectFilterMenu");
   const btn = document.getElementById("subjectFilterBtn");
   if (!menu) return;
@@ -548,28 +550,44 @@ async function writeActivityLog(action, lessonData, detail = "", lessonId = "") 
 // ==========================================
 // 7. NGĂN KÉO PHẢI, HƯỚNG DẪN & CHỌN NHANH CA BÁO NGHỈ
 // ==========================================
+let rightDrawerHideTimer = null;
+
 window.openRightDrawer = function () {
-  pushUiHistoryState("rightDrawer");
-  document.getElementById("rightDrawerBackdrop")?.classList.remove("hidden");
+  if (rightDrawerHideTimer) {
+    clearTimeout(rightDrawerHideTimer);
+    rightDrawerHideTimer = null;
+  }
+  const backdrop = document.getElementById("rightDrawerBackdrop");
   const drawer = document.getElementById("rightDrawer");
+  if (backdrop) {
+    backdrop.classList.remove("hidden");
+    backdrop.style.pointerEvents = "auto";
+  }
   if (drawer) {
     drawer.classList.remove("invisible", "pointer-events-none", "translate-x-full");
     drawer.classList.add("shadow-2xl");
+    drawer.style.pointerEvents = "auto";
   }
 };
 
-window.closeRightDrawer = function (fromPopstate = false) {
-  if (!fromPopstate) popUiHistoryState("rightDrawer");
-  document.getElementById("rightDrawerBackdrop")?.classList.add("hidden");
+window.closeRightDrawer = function () {
+  const backdrop = document.getElementById("rightDrawerBackdrop");
   const drawer = document.getElementById("rightDrawer");
+  if (backdrop) {
+    backdrop.classList.add("hidden");
+    backdrop.style.pointerEvents = "none";
+  }
   if (drawer) {
     drawer.classList.add("translate-x-full", "pointer-events-none");
     drawer.classList.remove("shadow-2xl");
-    setTimeout(() => {
+    drawer.style.pointerEvents = "none";
+    if (rightDrawerHideTimer) clearTimeout(rightDrawerHideTimer);
+    rightDrawerHideTimer = setTimeout(() => {
       if (drawer.classList.contains("translate-x-full")) {
         drawer.classList.add("invisible");
       }
-    }, 200);
+      rightDrawerHideTimer = null;
+    }, 180);
   }
 };
 
@@ -678,98 +696,9 @@ window.editOriginalOffSlot = function () {
 // ==========================================
 // 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI CREDIT
 // ==========================================
-const APP_VERSION = "v2.7";
-const uiHistoryStack = [];
-let ignoringPopstate = false;
-
-function pushUiHistoryState(layerName) {
-  if (ignoringPopstate) return;
-  uiHistoryStack.push(layerName);
-  try {
-    history.pushState({ tkbLayer: layerName, idx: uiHistoryStack.length }, "");
-  } catch (_) {}
-}
-
-function popUiHistoryState(layerName) {
-  if (ignoringPopstate) return;
-  const idx = uiHistoryStack.lastIndexOf(layerName);
-  if (idx !== -1) {
-    uiHistoryStack.splice(idx, 1);
-    if (history.state && history.state.tkbLayer) {
-      try {
-        history.back();
-      } catch (_) {}
-    }
-  }
-}
-
-function closeTopUiLayerFromPopstate() {
-  const appDialog = document.getElementById("appDialogModal");
-  if (appDialog && !appDialog.classList.contains("hidden")) {
-    const cancelBtn = document.getElementById("appDialogCancelBtn");
-    const okBtn = document.getElementById("appDialogOkBtn");
-    if (cancelBtn && !cancelBtn.classList.contains("hidden")) cancelBtn.click();
-    else if (okBtn) okBtn.click();
-    return true;
-  }
-
-  const confirmDel = document.getElementById("confirmDeleteModal");
-  if (confirmDel && !confirmDel.classList.contains("hidden")) {
-    window.closeConfirmDeleteModal?.(true);
-    return true;
-  }
-
-  const layers = [
-    ["renameModal", () => window.closeRenameModal?.(true)],
-    ["offSlotChoiceModal", () => window.closeOffSlotChoiceModal?.(true)],
-    ["creditModal", () => window.closeCreditModal?.(true)],
-    ["helpModal", () => window.closeHelpModal?.(true)],
-    ["lessonModal", () => window.closeLessonModal?.(true)],
-    ["manageModal", () => window.closeManageModal?.(true)],
-    ["historyModal", () => window.closeHistoryModal?.(true)],
-    ["loginModal", () => window.closeLoginModal?.(true)],
-    ["teacherFilterMenu", () => window.closeTeacherDropdown?.(true)],
-    ["subjectFilterMenu", () => window.closeSubjectDropdown?.(true)]
-  ];
-
-  for (const [id, closeFn] of layers) {
-    const el = document.getElementById(id);
-    if (el && !el.classList.contains("hidden")) {
-      closeFn();
-      return true;
-    }
-  }
-
-  const drawerBackdrop = document.getElementById("rightDrawerBackdrop");
-  if (drawerBackdrop && !drawerBackdrop.classList.contains("hidden")) {
-    window.closeRightDrawer?.(true);
-    return true;
-  }
-
-  return false;
-}
-
-try {
-  if (!history.state || !history.state.tkbGuard) {
-    history.replaceState({ tkbGuard: true }, "");
-  }
-} catch (_) {}
-
-window.addEventListener("popstate", () => {
-  ignoringPopstate = true;
-  if (uiHistoryStack.length > 0) {
-    uiHistoryStack.pop();
-  }
-  const closedAny = closeTopUiLayerFromPopstate();
-  if (!closedAny) {
-    try {
-      history.pushState({ tkbGuard: true }, "");
-    } catch (_) {}
-  }
-  setTimeout(() => {
-    ignoringPopstate = false;
-  }, 40);
-});
+const APP_VERSION = "v3.1";
+function pushUiHistoryState() {}
+function popUiHistoryState() {}
 
 window.openCreditModal = function () {
   const verEl = document.getElementById("creditVersionText");
