@@ -1,4 +1,4 @@
-const CACHE_NAME = "tkb-center-v2.13";
+const CACHE_NAME = "tkb-center-v1.32";
 const ASSETS = [
   "./",
   "./index.html",
