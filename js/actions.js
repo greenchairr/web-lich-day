@@ -696,13 +696,37 @@ window.editOriginalOffSlot = function () {
 // ==========================================
 // 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI CREDIT
 // ==========================================
-const APP_VERSION = "v3.1";
+const APP_VERSION = "v3.2";
 function pushUiHistoryState() {}
 function popUiHistoryState() {}
+
+window.switchCreditTab = function (tab) {
+  const isChangelog = tab === "changelog";
+  const infoBtn = document.getElementById("creditTabBtn-info");
+  const logBtn = document.getElementById("creditTabBtn-changelog");
+  const infoPanel = document.getElementById("creditTabPanel-info");
+  const logPanel = document.getElementById("creditTabPanel-changelog");
+
+  if (infoPanel) infoPanel.classList.toggle("hidden", isChangelog);
+  if (logPanel) logPanel.classList.toggle("hidden", !isChangelog);
+
+  const activeCls = "py-2 px-3 rounded-lg text-sm font-semibold transition bg-white text-slate-900 shadow-xs";
+  const inactiveCls = "py-2 px-3 rounded-lg text-sm font-semibold transition text-slate-500 hover:text-slate-800";
+
+  if (infoBtn) {
+    infoBtn.className = isChangelog ? inactiveCls : activeCls;
+    infoBtn.setAttribute("aria-selected", String(!isChangelog));
+  }
+  if (logBtn) {
+    logBtn.className = isChangelog ? activeCls : inactiveCls;
+    logBtn.setAttribute("aria-selected", String(isChangelog));
+  }
+};
 
 window.openCreditModal = function () {
   const verEl = document.getElementById("creditVersionText");
   if (verEl) verEl.textContent = APP_VERSION;
+  window.switchCreditTab("info");
   const modal = document.getElementById("creditModal");
   if (!modal) return;
   modal.classList.remove("hidden");
