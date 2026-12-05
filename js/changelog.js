@@ -1,8 +1,13 @@
 export const CHANGELOG_ENTRIES = [
   {
-    version: "V2.12",
+    version: "V2.13",
     badge: "Mới nhất",
-    summary: "Sửa lỗi không mở được nút Đóng góp do js/actions.js chưa nạp CHANGELOG_ENTRIES; bổ sung cơ chế nạp dự phòng an toàn."
+    summary: "Sửa lỗi bấm Đóng góp trên iPhone làm ngăn kéo lùi vào nhưng không hiện hộp thoại do thứ tự đóng ngăn kéo và tầng hiển thị modal."
+  },
+  {
+    version: "V2.12",
+    badge: "",
+    summary: "Bổ sung cơ chế nạp nhật ký phiên bản an toàn và đồng bộ hiển thị hộp thoại Đóng góp."
   },
   {
     version: "V2.11",

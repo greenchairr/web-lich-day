@@ -696,45 +696,35 @@ window.editOriginalOffSlot = function () {
 // ==========================================
 // 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI ĐÓNG GÓP
 // ==========================================
-const APP_VERSION = "V2.12";
+const APP_VERSION = "V2.13";
 function pushUiHistoryState() {}
 function popUiHistoryState() {}
 
-let changelogCache = null;
-
-async function getChangelogEntries() {
-  if (Array.isArray(changelogCache)) return changelogCache;
-  try {
-    const mod = await import("./changelog.js");
-    if (Array.isArray(mod.CHANGELOG_ENTRIES)) {
-      changelogCache = mod.CHANGELOG_ENTRIES;
-      return changelogCache;
-    }
-  } catch (_) {}
-  changelogCache = [
-    {
-      version: "V2.12",
-      badge: "Mới nhất",
-      summary: "Sửa lỗi không mở được hộp thoại Đóng góp do thiếu import CHANGELOG_ENTRIES trong js/actions.js; bổ sung cơ chế nạp dự phòng an toàn."
-    },
-    {
-      version: "V2.11",
-      badge: "",
-      summary: "Đổi tên Credit thành Đóng góp, ghi Thanh Vủ & Gemini, tách nhật ký phiên bản sang js/changelog.js và chuẩn hóa quy ước phiên bản V2.11, V2.12, V2.13..."
-    }
-  ];
-  return changelogCache;
-}
-
-async function renderChangelogPanel() {
-  const panel = document.getElementById("creditTabPanel-changelog");
-  if (!panel) return;
-  const entries = await getChangelogEntries();
-  if (entries.length === 0) {
-    panel.innerHTML = `<p class="text-xs text-slate-500">Chưa có nhật ký phiên bản.</p>`;
-    return;
+const FALLBACK_CHANGELOG = [
+  {
+    version: "V2.13",
+    badge: "Mới nhất",
+    summary: "Sửa lỗi bấm Đóng góp trên iPhone làm ngăn kéo lùi vào nhưng không hiện hộp thoại do thứ tự đóng ngăn kéo và tầng hiển thị modal."
+  },
+  {
+    version: "V2.12",
+    badge: "",
+    summary: "Bổ sung cơ chế nạp nhật ký phiên bản an toàn và đồng bộ hiển thị hộp thoại Đóng góp."
+  },
+  {
+    version: "V2.11",
+    badge: "",
+    summary: "Đổi tên Credit thành Đóng góp, ghi Thanh Vủ & Gemini, tách nhật ký phiên bản sang js/changelog.js và chuẩn hóa quy ước phiên bản V2.11, V2.12, V2.13..."
   }
-  panel.innerHTML = entries.map((item) => {
+];
+
+let changelogCache = FALLBACK_CHANGELOG;
+
+function buildChangelogMarkup(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return `<p class="text-xs text-slate-500">Chưa có nhật ký phiên bản.</p>`;
+  }
+  return entries.map((item) => {
     const badgeHtml = item.badge
       ? `<span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-semibold">${item.badge}</span>`
       : "";
@@ -748,6 +738,20 @@ async function renderChangelogPanel() {
       </div>
     `;
   }).join("");
+}
+
+function renderChangelogPanel() {
+  const panel = document.getElementById("creditTabPanel-changelog");
+  if (!panel) return;
+  panel.innerHTML = buildChangelogMarkup(changelogCache);
+  import("./changelog.js")
+    .then((mod) => {
+      if (Array.isArray(mod.CHANGELOG_ENTRIES) && mod.CHANGELOG_ENTRIES.length > 0) {
+        changelogCache = mod.CHANGELOG_ENTRIES;
+        panel.innerHTML = buildChangelogMarkup(changelogCache);
+      }
+    })
+    .catch(() => {});
 }
 
 window.switchCreditTab = function (tab) {
@@ -785,6 +789,7 @@ window.openCreditModal = function () {
   if (!modal) return;
   modal.classList.remove("hidden");
   modal.classList.add("flex");
+  modal.style.display = "flex";
   pushUiHistoryState("creditModal");
 };
 
@@ -793,6 +798,7 @@ window.closeCreditModal = function (fromPopstate = false) {
   if (!modal || modal.classList.contains("hidden")) return;
   modal.classList.add("hidden");
   modal.classList.remove("flex");
+  modal.style.display = "";
   if (!fromPopstate) popUiHistoryState("creditModal");
 };
 
