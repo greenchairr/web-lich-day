@@ -1,4 +1,4 @@
-const CACHE_NAME = "tkb-center-v3.2";
+const CACHE_NAME = "tkb-center-V2.11";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,8 @@ const ASSETS = [
   "./logo.png",
   "./js/firebase.js",
   "./js/ui.js",
-  "./js/actions.js"
+  "./js/actions.js",
+  "./js/changelog.js"
 ];
 
 self.addEventListener("install", (event) => {
