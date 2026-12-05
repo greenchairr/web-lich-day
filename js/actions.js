@@ -694,14 +694,41 @@ window.editOriginalOffSlot = function () {
 
 
 // ==========================================
-// 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI CREDIT
+// 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI ĐÓNG GÓP
 // ==========================================
-const APP_VERSION = "v3.2";
+const APP_VERSION = "V2.11";
 function pushUiHistoryState() {}
 function popUiHistoryState() {}
 
+function renderChangelogPanel() {
+  const panel = document.getElementById("creditTabPanel-changelog");
+  if (!panel) return;
+  const entries = Array.isArray(CHANGELOG_ENTRIES) ? CHANGELOG_ENTRIES : [];
+  if (entries.length === 0) {
+    panel.innerHTML = `<p class="text-xs text-slate-500">Chưa có nhật ký phiên bản.</p>`;
+    return;
+  }
+  panel.innerHTML = entries.map((item) => {
+    const badgeHtml = item.badge
+      ? `<span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-semibold">${item.badge}</span>`
+      : "";
+    return `
+      <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-slate-900 text-sm">${item.version}</span>
+          ${badgeHtml}
+        </div>
+        <p>${item.summary}</p>
+      </div>
+    `;
+  }).join("");
+}
+
 window.switchCreditTab = function (tab) {
   const isChangelog = tab === "changelog";
+  if (isChangelog) {
+    renderChangelogPanel();
+  }
   const infoBtn = document.getElementById("creditTabBtn-info");
   const logBtn = document.getElementById("creditTabBtn-changelog");
   const infoPanel = document.getElementById("creditTabPanel-info");
@@ -726,6 +753,7 @@ window.switchCreditTab = function (tab) {
 window.openCreditModal = function () {
   const verEl = document.getElementById("creditVersionText");
   if (verEl) verEl.textContent = APP_VERSION;
+  renderChangelogPanel();
   window.switchCreditTab("info");
   const modal = document.getElementById("creditModal");
   if (!modal) return;
