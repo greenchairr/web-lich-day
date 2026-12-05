@@ -696,14 +696,40 @@ window.editOriginalOffSlot = function () {
 // ==========================================
 // 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI ĐÓNG GÓP
 // ==========================================
-const APP_VERSION = "V2.11";
+const APP_VERSION = "V2.12";
 function pushUiHistoryState() {}
 function popUiHistoryState() {}
 
-function renderChangelogPanel() {
+let changelogCache = null;
+
+async function getChangelogEntries() {
+  if (Array.isArray(changelogCache)) return changelogCache;
+  try {
+    const mod = await import("./changelog.js");
+    if (Array.isArray(mod.CHANGELOG_ENTRIES)) {
+      changelogCache = mod.CHANGELOG_ENTRIES;
+      return changelogCache;
+    }
+  } catch (_) {}
+  changelogCache = [
+    {
+      version: "V2.12",
+      badge: "Mới nhất",
+      summary: "Sửa lỗi không mở được hộp thoại Đóng góp do thiếu import CHANGELOG_ENTRIES trong js/actions.js; bổ sung cơ chế nạp dự phòng an toàn."
+    },
+    {
+      version: "V2.11",
+      badge: "",
+      summary: "Đổi tên Credit thành Đóng góp, ghi Thanh Vủ & Gemini, tách nhật ký phiên bản sang js/changelog.js và chuẩn hóa quy ước phiên bản V2.11, V2.12, V2.13..."
+    }
+  ];
+  return changelogCache;
+}
+
+async function renderChangelogPanel() {
   const panel = document.getElementById("creditTabPanel-changelog");
   if (!panel) return;
-  const entries = Array.isArray(CHANGELOG_ENTRIES) ? CHANGELOG_ENTRIES : [];
+  const entries = await getChangelogEntries();
   if (entries.length === 0) {
     panel.innerHTML = `<p class="text-xs text-slate-500">Chưa có nhật ký phiên bản.</p>`;
     return;
