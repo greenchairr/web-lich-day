@@ -47,7 +47,7 @@ function showToast(message, type = "info") {
   };
 
   const toast = document.createElement("div");
-  toast.className = `pointer-events-auto px-4 py-3.5 rounded-2xl shadow-lg text-sm sm:text-base font-semibold leading-snug transition-all duration-200 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+  toast.className = `pointer-events-auto px-4 py-3.5 rounded-2xl shadow-lg text-base font-semibold leading-snug transition-all duration-200 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
   toast.textContent = message;
   container.appendChild(toast);
 
@@ -699,7 +699,7 @@ window.editOriginalOffSlot = function () {
 // ==========================================
 // 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI ĐÓNG GÓP
 // ==========================================
-const APP_VERSION = "V2.15";
+const APP_VERSION = "V2.17";
 function pushUiHistoryState() {}
 function popUiHistoryState() {}
 
@@ -1418,7 +1418,7 @@ window.deleteLesson = async function () {
 
 
 // ==========================================
-// 10B. ĐỔI CHÉO PHÒNG GIỮA 2 LỊCH HỌC
+// 10B. ĐỔI CHÉO GIÁO VIÊN & MÔN HỌC GIỮA 2 LỊCH
 // ==========================================
 let swapSourceLesson = null;
 let isSwappingNow = false;
@@ -1441,7 +1441,7 @@ function updateLessonSwapBar() {
 
   const isActive = Boolean(swapSourceLesson);
   if (mainEl) {
-    mainEl.classList.toggle("pb-28", isActive);
+    mainEl.classList.toggle("pb-32", isActive);
     mainEl.classList.toggle("pb-6", !isActive);
   }
   if (fab) {
@@ -1450,8 +1450,8 @@ function updateLessonSwapBar() {
     fab.classList.toggle("flex", showFab);
   }
   if (toastEl) {
-    toastEl.classList.toggle("bottom-28", isActive);
-    toastEl.classList.toggle("bottom-5", !isActive);
+    toastEl.classList.remove("bottom-5", "bottom-24", "bottom-28", "bottom-32");
+    toastEl.classList.add(isActive ? "bottom-32" : "bottom-5");
   }
 
   if (!isActive) {
@@ -1461,8 +1461,9 @@ function updateLessonSwapBar() {
   }
 
   const endHour = Number(swapSourceLesson.startHour) + Number(swapSourceLesson.duration || 1.5);
+  const subjText = swapSourceLesson.subject ? ` (${swapSourceLesson.subject})` : "";
   if (desc) {
-    desc.textContent = `${swapSourceLesson.teacherName} • ${swapSourceLesson.room} (${DAY_LABELS[swapSourceLesson.day]}, ${formatHour(swapSourceLesson.startHour)}–${formatHour(endHour)}) — chạm lịch khác để đổi phòng.`;
+    desc.textContent = `${swapSourceLesson.teacherName}${subjText} • ${swapSourceLesson.room} (${DAY_LABELS[swapSourceLesson.day]}, ${formatHour(swapSourceLesson.startHour)}–${formatHour(endHour)}) — chạm lịch bất kỳ để đổi.`;
   }
   bar.classList.remove("hidden");
   bar.style.display = "flex";
@@ -1477,7 +1478,7 @@ window.startLessonSwapMode = function () {
   window.closeLessonModal();
   updateLessonSwapBar();
   renderTimetable();
-  showToast("Chạm vào một lịch học khác để đổi chéo phòng hoặc bấm Thoát.", "info");
+  showToast("Chạm vào một lịch học khác (cùng hoặc khác ngày) để đổi giáo viên và môn học.", "info");
 };
 
 window.cancelLessonSwapMode = function () {
@@ -1489,63 +1490,34 @@ window.cancelLessonSwapMode = function () {
 window.handleSwapTargetLessonClick = async function (targetLesson) {
   if (!swapSourceLesson || isSwappingNow || !state.currentUser) return;
   if (!targetLesson || targetLesson.id === swapSourceLesson.id) {
-    showToast("Vui lòng chạm chọn một lịch học khác để đổi phòng.", "warning");
+    showToast("Vui lòng chạm chọn một lịch học khác để đổi.", "warning");
     return;
   }
 
   const sourceCurrent = state.lessons.find((l) => l.id === swapSourceLesson.id) || swapSourceLesson;
   const targetCurrent = state.lessons.find((l) => l.id === targetLesson.id) || targetLesson;
 
-  if (sourceCurrent.room === targetCurrent.room) {
-    showToast(`Hai lịch này đều đang ở ${sourceCurrent.room}, không cần đổi phòng.`, "warning");
+  const srcTeacher = sourceCurrent.teacherName || "";
+  const srcSubject = sourceCurrent.subject || "";
+  const tgtTeacher = targetCurrent.teacherName || "";
+  const tgtSubject = targetCurrent.subject || "";
+
+  if (srcTeacher === tgtTeacher && srcSubject === tgtSubject) {
+    showToast("Hai lịch này có cùng giáo viên và môn học, không cần đổi.", "warning");
     return;
   }
 
-  // Đổi chéo phòng giữa 2 lịch (giáo viên, môn, ngày, giờ bắt đầu, thời lượng, trạng thái và ghi chú đi theo từng lịch).
-  const sourceAfter = {
-    ...sourceCurrent,
-    room: targetCurrent.room
-  };
-  const targetAfter = {
-    ...targetCurrent,
-    room: sourceCurrent.room
-  };
-
-  const otherLessons = state.lessons.filter(
-    (l) => l.id !== sourceCurrent.id && l.id !== targetCurrent.id
-  );
-
-  const conflictForSource = findRoomConflict(sourceAfter, otherLessons, null);
-  if (conflictForSource) {
-    const cEnd = Number(conflictForSource.startHour) + Number(conflictForSource.duration || 1.5);
-    const sEnd = Number(sourceAfter.startHour) + Number(sourceAfter.duration || 1.5);
-    showToast(
-      `Không thể đổi: ${sourceAfter.room} khung ${formatHour(sourceAfter.startHour)}–${formatHour(sEnd)} đang có lịch của ${conflictForSource.teacherName} (${formatHour(conflictForSource.startHour)}–${formatHour(cEnd)}).`,
-      "error"
-    );
-    return;
-  }
-
-  const conflictForTarget = findRoomConflict(targetAfter, otherLessons, null);
-  if (conflictForTarget) {
-    const cEnd = Number(conflictForTarget.startHour) + Number(conflictForTarget.duration || 1.5);
-    const tEnd = Number(targetAfter.startHour) + Number(targetAfter.duration || 1.5);
-    showToast(
-      `Không thể đổi: ${targetAfter.room} khung ${formatHour(targetAfter.startHour)}–${formatHour(tEnd)} đang có lịch của ${conflictForTarget.teacherName} (${formatHour(conflictForTarget.startHour)}–${formatHour(cEnd)}).`,
-      "error"
-    );
-    return;
-  }
-
+  // Chỉ đổi chéo Giáo viên (teacherName) và Môn học (subject) giữa 2 lịch.
+  // Tất cả thông tin còn lại (phòng, thứ/ngày, giờ bắt đầu, thời lượng, trạng thái, ngày áp dụng, ghi chú) của từng lịch giữ nguyên.
   const srcEnd = Number(sourceCurrent.startHour) + Number(sourceCurrent.duration || 1.5);
   const tgtEnd = Number(targetCurrent.startHour) + Number(targetCurrent.duration || 1.5);
 
   const confirmed = await showAppConfirm(
-    `Đổi chéo phòng giữa 2 lịch học sau (giữ nguyên giáo viên, môn, ngày và giờ của từng lịch)?
+    `Đổi chéo Giáo viên và Môn học giữa 2 ca sau (giữ nguyên phòng, ngày, giờ và các thông tin khác của từng ca)?
 
-• ${sourceCurrent.teacherName} (${sourceCurrent.subject || "Chưa rõ môn"}): ${sourceCurrent.room} ➔ ${targetCurrent.room} (${DAY_LABELS[sourceCurrent.day]}, ${formatHour(sourceCurrent.startHour)}–${formatHour(srcEnd)})
-• ${targetCurrent.teacherName} (${targetCurrent.subject || "Chưa rõ môn"}): ${targetCurrent.room} ➔ ${sourceCurrent.room} (${DAY_LABELS[targetCurrent.day]}, ${formatHour(targetCurrent.startHour)}–${formatHour(tgtEnd)})`,
-    "Xác nhận đổi phòng",
+• ${sourceCurrent.room} (${DAY_LABELS[sourceCurrent.day]}, ${formatHour(sourceCurrent.startHour)}–${formatHour(srcEnd)}): ${srcTeacher} (${srcSubject || "Chưa rõ môn"}) ➔ ${tgtTeacher} (${tgtSubject || "Chưa rõ môn"})
+• ${targetCurrent.room} (${DAY_LABELS[targetCurrent.day]}, ${formatHour(targetCurrent.startHour)}–${formatHour(tgtEnd)}): ${tgtTeacher} (${tgtSubject || "Chưa rõ môn"}) ➔ ${srcTeacher} (${srcSubject || "Chưa rõ môn"})`,
+    "Xác nhận đổi lịch",
     "Đồng ý đổi",
     false
   );
@@ -1556,19 +1528,25 @@ window.handleSwapTargetLessonClick = async function (targetLesson) {
     suppressNextSyncToast = true;
     await Promise.all([
       updateDoc(doc(db, "lessons", sourceCurrent.id), {
-        room: targetCurrent.room,
+        teacherName: tgtTeacher,
+        subject: tgtSubject,
         updatedBy: state.currentUser.email
       }),
       updateDoc(doc(db, "lessons", targetCurrent.id), {
-        room: sourceCurrent.room,
+        teacherName: srcTeacher,
+        subject: srcSubject,
         updatedBy: state.currentUser.email
       })
     ]);
 
-    // Cập nhật ngay state cục bộ và xóa viền chọn ngay lập tức
+    // Cập nhật ngay state cục bộ và tắt viền chọn ngay lập tức
     state.lessons = state.lessons.map((l) => {
-      if (l.id === sourceCurrent.id) return { ...l, room: targetCurrent.room };
-      if (l.id === targetCurrent.id) return { ...l, room: sourceCurrent.room };
+      if (l.id === sourceCurrent.id) {
+        return { ...l, teacherName: tgtTeacher, subject: tgtSubject };
+      }
+      if (l.id === targetCurrent.id) {
+        return { ...l, teacherName: srcTeacher, subject: srcSubject };
+      }
       return l;
     });
 
@@ -1579,13 +1557,13 @@ window.handleSwapTargetLessonClick = async function (targetLesson) {
     await writeActivityLog(
       "update",
       sourceCurrent,
-      `Đổi chéo phòng ${sourceCurrent.room} ⇄ ${targetCurrent.room} với ${targetCurrent.teacherName}`,
+      `Đổi GV & môn (${srcTeacher} ⇄ ${tgtTeacher}) giữ nguyên phòng/ngày/giờ`,
       sourceCurrent.id
     );
 
-    showToast(`Đã đổi chéo ${sourceCurrent.room} ⇄ ${targetCurrent.room} thành công!`, "success");
+    showToast(`Đã đổi ${srcTeacher} ⇄ ${tgtTeacher} thành công!`, "success");
   } catch (_) {
-    showToast("Không thể đổi phòng. Vui lòng kiểm tra kết nối mạng.", "error");
+    showToast("Không thể đổi lịch. Vui lòng kiểm tra kết nối mạng.", "error");
   } finally {
     isSwappingNow = false;
     if (!swapSourceLesson) {

@@ -1,13 +1,23 @@
 export const CHANGELOG_ENTRIES = [
   {
-    version: "V2.15",
+    version: "V2.17",
     badge: "Mới nhất",
-    summary: "Thêm khoảng đệm đáy để thanh chọn không che thẻ lịch cuối và tối ưu hộp thoại xác nhận. Sửa lỗi logic khi đổi phòng."
+    summary: "Cập nhật logic Đổi lịch: chỉ hoán đổi Giáo viên và Môn học giữa 2 ca (cùng hoặc khác ngày), giữ nguyên phòng, thứ/ngày, giờ, thời lượng và các thông tin còn lại; tăng cỡ chữ thông báo toast lên text-base rõ ràng hơn."
+  },
+  {
+    version: "V2.16",
+    badge: "",
+    summary: "Nâng vị trí thông báo toast lên bottom-32 khi đang ở chế độ đổi lịch và đồng bộ trạng thái đáy để thông báo không bị thanh chọn lịch che khuất."
+  },
+  {
+    version: "V2.15",
+    badge: "",
+    summary: "Sửa lỗi logic đổi chéo phòng giữa 2 lịch, xóa viền chọn ngay sau khi đổi xong, thêm khoảng đệm đáy để thanh chọn không che thẻ lịch cuối và tối ưu hộp thoại xác nhận."
   },
   {
     version: "V2.14",
     badge: "",
-    summary: "Thêm nút Đổi lịch trong hộp thoại sửa lịch, chế độ chạm chọn lịch bất kỳ kèm nút Thoát và kiểm tra xung đột phòng."
+    summary: "Thêm nút Đổi lịch trong hộp thoại sửa lịch, chế độ chạm chọn lịch bất kỳ kèm nút Thoát."
   },
   {
     version: "V2.13",
