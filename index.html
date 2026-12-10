@@ -178,7 +178,7 @@
   </div>
 
   <!-- Bảng Thời Khóa Biểu Chính -->
-  <main class="max-w-7xl w-full mx-auto px-4 py-4 pb-6 flex-1">
+  <main id="mainContent" class="max-w-7xl w-full mx-auto px-4 py-4 pb-6 flex-1 transition-all">
     <!-- Bảng trên máy tính (>= 1024px) -->
     <div class="hidden lg:block bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
       <div class="overflow-y-auto overflow-x-hidden max-h-[calc(100vh-170px)] timetable-scroll">
@@ -279,7 +279,7 @@
   </aside>
 
   <!-- Vùng hiển thị thông báo nổi (Toast) -->
-  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-md pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-lg pointer-events-none"></div>
 
   <!-- Hộp thoại chọn nhanh khi bấm vào thẻ Nghỉ còn trống -->
   <div id="offSlotChoiceModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4">
@@ -524,10 +524,15 @@
 
         <p id="formError" class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-2.5 hidden"></p>
 
-        <div class="pt-3 flex items-center justify-between">
-          <button type="button" id="deleteLessonBtn" onclick="deleteLesson()" class="hidden h-11 px-4 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-xl inline-flex items-center justify-center transition">
-            Xóa lịch
-          </button>
+        <div class="pt-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" id="deleteLessonBtn" onclick="deleteLesson()" class="hidden h-11 px-4 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-xl inline-flex items-center justify-center transition">
+              Xóa lịch
+            </button>
+            <button type="button" id="swapLessonBtn" onclick="startLessonSwapMode()" class="hidden h-11 px-4 text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl inline-flex items-center justify-center transition">
+              Đổi lịch
+            </button>
+          </div>
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" onclick="closeLessonModal()" class="h-11 px-5 min-w-[96px] text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl inline-flex items-center justify-center transition">Hủy</button>
             <button type="submit" id="saveLessonBtn" class="h-11 px-5 min-w-[112px] text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 rounded-xl inline-flex items-center justify-center transition">Lưu lịch</button>
@@ -637,7 +642,7 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4">
       <div>
         <h3 id="appDialogTitle" class="text-base font-bold text-slate-900">Thông báo</h3>
-        <p id="appDialogMessage" class="text-sm text-slate-600 mt-1.5 leading-relaxed"></p>
+        <p id="appDialogMessage" class="text-sm text-slate-600 mt-1.5 leading-relaxed whitespace-pre-line"></p>
       </div>
       <div class="flex justify-end gap-2.5 pt-1">
         <button type="button" id="appDialogCancelBtn" onclick="closeAppDialog(false)" class="h-11 px-5 min-w-[96px] text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl inline-flex items-center justify-center transition">Hủy</button>
@@ -680,7 +685,7 @@
           <div class="rounded-xl bg-slate-50 border border-slate-100 p-3.5 space-y-2.5 text-sm">
             <div class="flex items-center justify-between gap-2">
               <span class="text-slate-500">Phiên bản</span>
-              <span id="creditVersionText" class="font-bold text-slate-900">V2.13</span>
+              <span id="creditVersionText" class="font-bold text-slate-900">V2.15</span>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
               <span class="text-slate-500">Ý tưởng &amp; khởi xướng</span>
@@ -721,6 +726,17 @@
         <button type="button" onclick="closeHistoryModal()" class="h-11 px-5 min-w-[112px] text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 rounded-xl inline-flex items-center justify-center transition">Đóng</button>
       </div>
     </div>
+  </div>
+
+  <!-- Thanh trạng thái chế độ chọn lịch để đổi phòng -->
+  <div id="lessonSwapBar" class="hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-2xl z-[60] bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700 px-5 py-3.5 items-center justify-between gap-3">
+    <div class="min-w-0 flex-1">
+      <p class="text-xs sm:text-sm font-bold uppercase tracking-wide text-amber-300">Đang chọn lịch để đổi phòng</p>
+      <p id="lessonSwapDesc" class="text-sm sm:text-base text-slate-100 line-clamp-2 leading-snug mt-0.5">Chạm vào một lịch học khác để đổi chéo phòng.</p>
+    </div>
+    <button type="button" onclick="cancelLessonSwapMode()" class="h-10 px-4 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-sm font-bold shrink-0 transition">
+      Thoát
+    </button>
   </div>
 
   <!-- Khởi chạy ứng dụng & đăng ký PWA -->
