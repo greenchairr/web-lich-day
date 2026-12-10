@@ -434,9 +434,19 @@ export function renderTimetable() {
           const displayNote = ((lesson.status === "off") && isLessonStatusExpired(lesson)) ? "" : (lesson.note || "");
 
           card.className = `p-1.5 xl:p-2.5 rounded-xl border text-left transition ${theme.card} ${cardStateClass} ${state.currentUser ? "cursor-pointer shadow-2xs" : ""}`;
+          const isSwapSource = window.getSwapSourceLessonId?.() === lesson.id;
+          if (isSwapSource) {
+            card.classList.add("ring-2", "ring-blue-600", "ring-offset-1");
+          } else if (window.isLessonSwapMode?.()) {
+            card.classList.add("ring-2", "ring-amber-400", "hover:ring-blue-500");
+          }
           if (state.currentUser) {
             card.onclick = (e) => {
               e.stopPropagation();
+              if (window.isLessonSwapMode?.()) {
+                window.handleSwapTargetLessonClick?.(lesson);
+                return;
+              }
               window.handleLessonCardClick(lesson);
             };
           }
@@ -521,8 +531,20 @@ function renderMobileView(filtered) {
 
     const item = document.createElement("div");
     item.className = `p-4 rounded-2xl border ${theme.card} ${cardStateClass} flex items-start justify-between gap-3 ${state.currentUser ? "cursor-pointer active:scale-[0.99]" : ""}`;
+    const isMobSwapSource = window.getSwapSourceLessonId?.() === lesson.id;
+    if (isMobSwapSource) {
+      item.classList.add("ring-2", "ring-blue-600");
+    } else if (window.isLessonSwapMode?.()) {
+      item.classList.add("ring-2", "ring-amber-400");
+    }
     if (state.currentUser) {
-      item.onclick = () => window.handleLessonCardClick(lesson);
+      item.onclick = () => {
+        if (window.isLessonSwapMode?.()) {
+          window.handleSwapTargetLessonClick?.(lesson);
+          return;
+        }
+        window.handleLessonCardClick(lesson);
+      };
     }
     item.innerHTML = `
       <div class="min-w-0 flex-1">

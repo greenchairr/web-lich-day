@@ -1,7 +1,17 @@
 export const CHANGELOG_ENTRIES = [
   {
-    version: "V2.13",
+    version: "V2.15",
     badge: "Mới nhất",
+    summary: "Thêm khoảng đệm đáy để thanh chọn không che thẻ lịch cuối và tối ưu hộp thoại xác nhận. Sửa lỗi logic khi đổi phòng."
+  },
+  {
+    version: "V2.14",
+    badge: "",
+    summary: "Thêm nút Đổi lịch trong hộp thoại sửa lịch, chế độ chạm chọn lịch bất kỳ kèm nút Thoát và kiểm tra xung đột phòng."
+  },
+  {
+    version: "V2.13",
+    badge: "",
     summary: "Sửa lỗi bấm Đóng góp trên iPhone làm ngăn kéo lùi vào nhưng không hiện hộp thoại do thứ tự đóng ngăn kéo và tầng hiển thị modal."
   },
   {
