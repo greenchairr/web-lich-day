@@ -528,22 +528,28 @@ window.closeAppDialog = function (result) {
   }
 };
 
-async function writeActivityLog(action, lessonData, detail = "", lessonId = "") {
+function buildLessonLogSnapshot(lessonData) {
+  return {
+    id: lessonData.id || "",
+    teacherName: lessonData.teacherName || "",
+    room: lessonData.room || "",
+    subject: lessonData.subject || "",
+    day: lessonData.day || "",
+    startHour: Number(lessonData.startHour || 0),
+    duration: Number(lessonData.duration || 1.5),
+    status: lessonData.status || (lessonData.isMakeup ? "makeup" : "normal"),
+    note: lessonData.note || ""
+  };
+}
+
+async function writeActivityLog(action, lessonData, detail = "", lessonId = "", extraFields = null) {
   try {
     await addDoc(logsRef, {
       action,
       lessonId,
-      lesson: {
-        teacherName: lessonData.teacherName || "",
-        room: lessonData.room || "",
-        subject: lessonData.subject || "",
-        day: lessonData.day || "",
-        startHour: Number(lessonData.startHour || 0),
-        duration: Number(lessonData.duration || 1.5),
-        status: lessonData.status || (lessonData.isMakeup ? "makeup" : "normal"),
-        note: lessonData.note || ""
-      },
+      lesson: buildLessonLogSnapshot(lessonData),
       detail,
+      ...(extraFields || {}),
       by: state.currentUser?.email || "Giáo viên",
       createdAt: Date.now()
     });
@@ -699,7 +705,7 @@ window.editOriginalOffSlot = function () {
 // ==========================================
 // 7B. QUẢN LÝ NÚT BACK (POPSTATE) & HỘP THOẠI ĐÓNG GÓP
 // ==========================================
-const APP_VERSION = "V2.17";
+const APP_VERSION = "V2.19";
 function pushUiHistoryState() {}
 function popUiHistoryState() {}
 
@@ -810,8 +816,16 @@ window.closeCreditModal = function (fromPopstate = false) {
 // ==========================================
 window.renderTimetable = renderTimetable;
 
+window.setDesktopViewMode = function (mode) {
+  state.desktopViewMode = mode === "day" ? "day" : "week";
+  renderTimetable();
+};
+
 window.jumpToToday = function () {
-  state.selectedMobileDay = TODAY_NAME;
+  const { dayName } = getVietnamNowInfo();
+  const targetDay = DAYS.includes(dayName) ? dayName : TODAY_NAME;
+  state.selectedMobileDay = targetDay;
+  state.selectedDesktopDay = targetDay;
   renderTimetable();
 };
 
@@ -910,8 +924,104 @@ window.restoreFromLog = async function (logId) {
     return;
   }
   const log = state.logsList.find(item => item.id === logId);
-  if (!log || !log.lesson) return;
+  if (!log) return;
 
+  // Trường hợp khôi phục thao tác Đổi lịch (hoàn tác đồng thời cả 2 ca)
+  if (Array.isArray(log.swapPair) && log.swapPair.length === 2) {
+    const [snapA, snapB] = log.swapPair;
+    const existA = snapA.id ? state.lessons.find(l => l.id === snapA.id) : null;
+    const existB = snapB.id ? state.lessons.find(l => l.id === snapB.id) : null;
+
+    // Kiểm tra trùng phòng nếu một trong hai ca đã bị xóa trước đó và cần tạo lại
+    for (const [snap, exist] of [[snapA, existA], [snapB, existB]]) {
+      if (!exist) {
+        const st = snap.status || "normal";
+        const cand = {
+          room: snap.room,
+          day: snap.day,
+          startHour: Number(snap.startHour),
+          duration: Number(snap.duration || 1.5),
+          status: st,
+          targetDate: (st === "makeup" || st === "off") ? getTargetDateForDay(snap.day) : ""
+        };
+        const conflict = findRoomConflict(cand, state.lessons, null);
+        if (conflict) {
+          const conflictEnd = Number(conflict.startHour) + Number(conflict.duration || 1.5);
+          await showAppNotice(
+            `Không thể khôi phục cặp đổi lịch vì ${conflict.room} hiện đã có lịch của ${conflict.teacherName} (${formatHour(conflict.startHour)}–${formatHour(conflictEnd)}).`,
+            "Trùng phòng học"
+          );
+          return;
+        }
+      }
+    }
+
+    const ok = await showAppConfirm(
+      `Khôi phục cả 2 ca đã đổi lịch về trạng thái trước đó?
+
+• ${snapA.room} (${DAY_LABELS[snapA.day] || snapA.day}, ${formatHour(snapA.startHour)}): ${snapA.teacherName}${snapA.subject ? ` (${snapA.subject})` : ""}
+• ${snapB.room} (${DAY_LABELS[snapB.day] || snapB.day}, ${formatHour(snapB.startHour)}): ${snapB.teacherName}${snapB.subject ? ` (${snapB.subject})` : ""}`,
+      "Khôi phục đổi lịch",
+      "Khôi phục cả 2 ca"
+    );
+    if (!ok) return;
+
+    try {
+      suppressNextSyncToast = true;
+      const restoreOne = async (snap, exist) => {
+        const st = snap.status || "normal";
+        const payload = {
+          teacherName: snap.teacherName || "",
+          room: snap.room || "",
+          subject: snap.subject || "",
+          day: snap.day || TODAY_NAME,
+          startHour: Number(snap.startHour || 9),
+          duration: Number(snap.duration || 1.5),
+          status: st,
+          isMakeup: st === "makeup",
+          targetDate: (st === "makeup" || st === "off") ? getTargetDateForDay(snap.day) : "",
+          note: snap.note || "",
+          updatedBy: state.currentUser.email
+        };
+        if (exist) {
+          await updateDoc(doc(db, "lessons", exist.id), payload);
+          return { id: exist.id, payload, updated: true };
+        }
+        const created = await addDoc(lessonsRef, payload);
+        return { id: created.id, payload, updated: false };
+      };
+
+      const [resA, resB] = await Promise.all([
+        restoreOne(snapA, existA),
+        restoreOne(snapB, existB)
+      ]);
+
+      // Đồng bộ ngay state cục bộ để giao diện phản hồi tức thì
+      const nextLessons = [...state.lessons];
+      for (const r of [resA, resB]) {
+        const idx = nextLessons.findIndex(l => l.id === r.id);
+        if (idx >= 0) nextLessons[idx] = { ...nextLessons[idx], ...r.payload };
+        else nextLessons.push({ id: r.id, ...r.payload });
+      }
+      state.lessons = nextLessons;
+      renderTimetable();
+
+      await writeActivityLog(
+        "restore",
+        snapA,
+        `Hoàn tác đổi lịch: ${snapA.teacherName} (${snapA.room}) & ${snapB.teacherName} (${snapB.room})`,
+        resA.id
+      );
+
+      window.closeHistoryModal();
+      showToast("Đã khôi phục cả 2 ca về trạng thái trước khi đổi!", "success");
+    } catch (_) {
+      showToast("Không thể khôi phục đổi lịch. Vui lòng kiểm tra kết nối mạng.", "error");
+    }
+    return;
+  }
+
+  if (!log.lesson) return;
   const snap = log.lesson;
   const startHour = Number(snap.startHour);
   const duration = Number(snap.duration || 1.5);
@@ -959,16 +1069,24 @@ window.restoreFromLog = async function (logId) {
     updatedBy: state.currentUser.email
   };
 
-  suppressNextSyncToast = true;
-  if (existingLesson) {
-    await updateDoc(doc(db, "lessons", existingLesson.id), payload);
-    await writeActivityLog("restore", payload, "Hoàn tác chỉnh sửa", existingLesson.id);
-  } else {
-    const newRef = await addDoc(lessonsRef, payload);
-    await writeActivityLog("restore", payload, "Khôi phục từ lịch sử", newRef.id);
+  try {
+    suppressNextSyncToast = true;
+    if (existingLesson) {
+      await updateDoc(doc(db, "lessons", existingLesson.id), payload);
+      state.lessons = state.lessons.map(l => l.id === existingLesson.id ? { ...l, ...payload } : l);
+      renderTimetable();
+      await writeActivityLog("restore", payload, "Hoàn tác chỉnh sửa", existingLesson.id);
+    } else {
+      const newRef = await addDoc(lessonsRef, payload);
+      state.lessons = [...state.lessons, { id: newRef.id, ...payload }];
+      renderTimetable();
+      await writeActivityLog("restore", payload, "Khôi phục từ lịch sử", newRef.id);
+    }
+    window.closeHistoryModal();
+    showToast("Đã khôi phục lịch học!", "success");
+  } catch (_) {
+    showToast("Không thể khôi phục lịch. Vui lòng kiểm tra kết nối mạng.", "error");
   }
-  window.closeHistoryModal();
-  showToast("Đã khôi phục lịch học!", "success");
 };
 
 // ==========================================
@@ -1230,6 +1348,108 @@ window.selectLessonStatus = function (status) {
   if (helperEl) {
     helperEl.textContent = STATUS_HELPER_TEXT[status] || STATUS_HELPER_TEXT.normal;
   }
+  window.renderRoomAvailabilityChips?.();
+};
+
+window.selectBookingRoomChip = function (roomName) {
+  const roomSelect = document.getElementById("roomSelectInput");
+  if (!roomSelect) return;
+  if (![...roomSelect.options].some(o => o.value === roomName)) {
+    const opt = document.createElement("option");
+    opt.value = roomName;
+    opt.textContent = roomName;
+    roomSelect.appendChild(opt);
+  }
+  roomSelect.value = roomName;
+  window.renderRoomAvailabilityChips();
+};
+
+window.renderRoomAvailabilityChips = function (autoPickFree = false) {
+  const container = document.getElementById("roomAvailabilityChips");
+  const summaryEl = document.getElementById("roomAvailabilitySummary");
+  const conflictNoteEl = document.getElementById("roomAvailabilityConflictNote");
+  const roomSelect = document.getElementById("roomSelectInput");
+  if (!container || !roomSelect) return;
+
+  const lessonId = document.getElementById("lessonId")?.value || null;
+  const day = document.getElementById("dayInput")?.value || TODAY_NAME;
+  const startHour = Number(document.getElementById("startHourInput")?.value ?? 9);
+  const duration = Number(document.getElementById("durationInput")?.value ?? 1.5);
+  const status = document.getElementById("lessonStatus")?.value || "normal";
+  const targetDate = (status === "makeup" || status === "off") ? getTargetDateForDay(day) : "";
+
+  const roomNames = state.roomsList.map(r => r.name);
+  if (roomSelect.value && !roomNames.includes(roomSelect.value)) {
+    roomNames.push(roomSelect.value);
+  }
+
+  const statuses = roomNames.map(room => {
+    const candidate = { room, day, startHour, duration, status, targetDate };
+    const conflict = findRoomConflict(candidate, state.lessons, lessonId);
+    return { room, conflict };
+  });
+
+  if (autoPickFree && !lessonId) {
+    const currentItem = statuses.find(s => s.room === roomSelect.value);
+    if (!currentItem || currentItem.conflict) {
+      const firstFree = statuses.find(s => !s.conflict);
+      if (firstFree) {
+        roomSelect.value = firstFree.room;
+      }
+    }
+  }
+
+  const freeCount = statuses.filter(s => !s.conflict).length;
+  if (summaryEl) {
+    if (freeCount > 0) {
+      summaryEl.textContent = `Còn ${freeCount}/${statuses.length} phòng trống`;
+      summaryEl.className = "text-[11px] font-semibold text-emerald-700";
+    } else {
+      summaryEl.textContent = "Hết phòng trống";
+      summaryEl.className = "text-[11px] font-semibold text-slate-500";
+    }
+  }
+
+  container.innerHTML = "";
+  let selectedConflict = null;
+  statuses.forEach(({ room, conflict }) => {
+    const isSelected = roomSelect.value === room;
+    const isBusy = Boolean(conflict);
+    if (isSelected && isBusy) selectedConflict = conflict;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.onclick = () => window.selectBookingRoomChip(room);
+
+    if (isBusy) {
+      const cEnd = Number(conflict.startHour) + Number(conflict.duration || 1.5);
+      btn.title = `${conflict.teacherName} (${formatHour(conflict.startHour)}–${formatHour(cEnd)})`;
+    }
+
+    if (isSelected && !isBusy) {
+      btn.className = "h-11 px-3 rounded-xl border text-center transition bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-200 font-bold text-sm truncate";
+    } else if (isSelected && isBusy) {
+      btn.className = "h-11 px-3 rounded-xl border text-center transition bg-slate-200 text-slate-700 border-slate-400 ring-2 ring-slate-200 font-bold text-sm truncate";
+    } else if (!isBusy) {
+      btn.className = "h-11 px-3 rounded-xl border text-center transition bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300 font-semibold text-sm truncate";
+    } else {
+      btn.className = "h-11 px-3 rounded-xl border text-center transition bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200/70 font-semibold text-sm truncate";
+    }
+
+    btn.textContent = room;
+    container.appendChild(btn);
+  });
+
+  if (conflictNoteEl) {
+    if (selectedConflict) {
+      const cEnd = Number(selectedConflict.startHour) + Number(selectedConflict.duration || 1.5);
+      conflictNoteEl.textContent = `Trùng lịch: ${selectedConflict.teacherName} (${formatHour(selectedConflict.startHour)}–${formatHour(cEnd)})`;
+      conflictNoteEl.classList.remove("hidden");
+    } else {
+      conflictNoteEl.textContent = "";
+      conflictNoteEl.classList.add("hidden");
+    }
+  }
 };
 
 window.openLessonModal = function (lesson = null, defaultDay = TODAY_NAME, defaultHour = 9, prefillOptions = null) {
@@ -1303,6 +1523,9 @@ window.openLessonModal = function (lesson = null, defaultDay = TODAY_NAME, defau
     grid.classList.toggle("grid-cols-2", !lesson);
     grid.classList.toggle("grid-cols-3", Boolean(lesson));
   }
+
+  const shouldAutoPickFree = !lesson && !prefillOptions?.room;
+  window.renderRoomAvailabilityChips?.(shouldAutoPickFree);
 
   document.getElementById("lessonModal").classList.remove("hidden");
   document.getElementById("lessonModal").classList.add("flex");
@@ -1555,10 +1778,16 @@ window.handleSwapTargetLessonClick = async function (targetLesson) {
     renderTimetable();
 
     await writeActivityLog(
-      "update",
+      "swap",
       sourceCurrent,
-      `Đổi GV & môn (${srcTeacher} ⇄ ${tgtTeacher}) giữ nguyên phòng/ngày/giờ`,
-      sourceCurrent.id
+      `Đổi GV & môn: ${srcTeacher} (${sourceCurrent.room}) ⇄ ${tgtTeacher} (${targetCurrent.room})`,
+      sourceCurrent.id,
+      {
+        swapPair: [
+          buildLessonLogSnapshot(sourceCurrent),
+          buildLessonLogSnapshot(targetCurrent)
+        ]
+      }
     );
 
     showToast(`Đã đổi ${srcTeacher} ⇄ ${tgtTeacher} thành công!`, "success");
@@ -1578,7 +1807,10 @@ window.handleSwapTargetLessonClick = async function (targetLesson) {
 // ==========================================
 syncInternetClock().then(() => {
   const { dayName } = getVietnamNowInfo();
-  if (DAYS.includes(dayName)) state.selectedMobileDay = dayName;
+  if (DAYS.includes(dayName)) {
+    state.selectedMobileDay = dayName;
+    state.selectedDesktopDay = dayName;
+  }
   renderTimetable();
   cleanupExpiredLessons();
 });

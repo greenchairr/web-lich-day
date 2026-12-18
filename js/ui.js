@@ -158,6 +158,8 @@ export const state = {
   logsList: [],
   currentUser: null,
   selectedMobileDay: TODAY_NAME,
+  desktopViewMode: "week",
+  selectedDesktopDay: TODAY_NAME,
   selectedSubjects: [],
   selectedTeachers: []
 };
@@ -392,8 +394,33 @@ export function renderTimetable() {
     }
   });
 
+  // Cập nhật thanh chuyển chế độ PC (Tuần / Ngày)
+  const isDayMode = state.desktopViewMode === "day";
+  const weekBtn = document.getElementById("desktopModeWeekBtn");
+  const dayBtn = document.getElementById("desktopModeDayBtn");
+  const weekWrap = document.getElementById("desktopWeekTableWrap");
+  const dayWrap = document.getElementById("desktopDayTableWrap");
+  const dayTabsWrap = document.getElementById("desktopDayTabsWrap");
+
+  if (weekBtn && dayBtn) {
+    weekBtn.className = `h-9 px-4 rounded-lg text-sm font-bold transition ${!isDayMode ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`;
+    dayBtn.className = `h-9 px-4 rounded-lg text-sm font-bold transition ${isDayMode ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`;
+  }
+  if (weekWrap) {
+    weekWrap.classList.toggle("lg:block", !isDayMode);
+    weekWrap.classList.toggle("lg:hidden", isDayMode);
+  }
+  if (dayWrap) {
+    dayWrap.classList.toggle("lg:block", isDayMode);
+    dayWrap.classList.toggle("hidden", !isDayMode);
+  }
+  if (dayTabsWrap) {
+    dayTabsWrap.classList.toggle("hidden", !isDayMode);
+    dayTabsWrap.classList.toggle("flex", isDayMode);
+  }
+
   const tbody = document.getElementById("desktopGridBody");
-  if (tbody) {
+  if (tbody && !isDayMode) {
     tbody.innerHTML = "";
 
     HOURS.forEach(hour => {
@@ -401,14 +428,14 @@ export function renderTimetable() {
       tr.className = "divide-x divide-slate-200";
 
       const timeTd = document.createElement("td");
-      timeTd.className = "py-2 px-1 text-center text-xs xl:text-sm font-semibold text-slate-600 bg-slate-50/60 align-top";
+      timeTd.className = "py-1.5 px-1 text-center text-xs font-semibold text-slate-600 bg-slate-50/60 align-top";
       timeTd.textContent = formatHour(hour);
       tr.appendChild(timeTd);
 
       DAYS.forEach(day => {
         const td = document.createElement("td");
         const isToday = day === todayName;
-        td.className = `p-1 xl:p-2 align-top min-h-[64px] transition ${
+        td.className = `p-1 xl:p-1.5 align-top min-h-[42px] transition ${
           isToday
             ? (state.currentUser ? "bg-amber-50/40 hover:bg-amber-50/80 cursor-pointer" : "bg-amber-50/35")
             : (state.currentUser ? "hover:bg-slate-50 cursor-pointer" : "")
@@ -425,7 +452,7 @@ export function renderTimetable() {
           .sort((a, b) => a.room.localeCompare(b.room, "vi"));
 
         const stack = document.createElement("div");
-        stack.className = "space-y-2";
+        stack.className = "space-y-1";
 
         slotLessons.forEach(lesson => {
           const card = document.createElement("div");
@@ -433,7 +460,7 @@ export function renderTimetable() {
           const { endHour, badgesHtml, cardStateClass, textStateClass } = getLessonStatusMeta(lesson);
           const displayNote = ((lesson.status === "off") && isLessonStatusExpired(lesson)) ? "" : (lesson.note || "");
 
-          card.className = `p-1.5 xl:p-2.5 rounded-xl border text-left transition ${theme.card} ${cardStateClass} ${state.currentUser ? "cursor-pointer shadow-2xs" : ""}`;
+          card.className = `p-1.5 rounded-lg border text-left transition ${theme.card} ${cardStateClass} ${state.currentUser ? "cursor-pointer shadow-2xs" : ""}`;
           const isSwapSource = window.getSwapSourceLessonId?.() === lesson.id;
           if (isSwapSource) {
             card.classList.add("ring-2", "ring-blue-600", "ring-offset-1");
@@ -452,14 +479,14 @@ export function renderTimetable() {
           }
 
           card.innerHTML = `
-            <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
-              <span class="text-[11px] xl:text-xs font-bold px-1.5 xl:px-2 py-0.5 rounded-md truncate max-w-full ${theme.badge}">${escapeHtml(lesson.room)}</span>
-              <span class="text-[11px] xl:text-xs font-medium opacity-80 whitespace-nowrap">${formatHour(lesson.startHour)}–${formatHour(endHour)}</span>
+            <div class="flex items-center justify-between gap-1 mb-0.5">
+              <span class="text-[10px] xl:text-[11px] font-bold px-1.5 py-0.5 rounded truncate max-w-[60%] ${theme.badge}">${escapeHtml(lesson.room)}</span>
+              <span class="text-[10px] xl:text-[11px] font-medium opacity-80 whitespace-nowrap">${formatHour(lesson.startHour)}–${formatHour(endHour)}</span>
             </div>
-            ${badgesHtml ? `<div class="flex flex-wrap gap-1 mb-1">${badgesHtml}</div>` : ""}
-            <div class="font-bold text-xs xl:text-sm leading-snug break-words ${textStateClass}">${escapeHtml(lesson.teacherName)}</div>
-            ${lesson.subject ? `<div class="text-[11px] xl:text-xs opacity-85 truncate mt-0.5 ${textStateClass}">${escapeHtml(lesson.subject)}</div>` : ""}
-            ${displayNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[11px] xl:text-xs font-medium px-1.5 py-0.5 rounded-md bg-white/85 text-slate-800 border border-black/10 max-w-full">${ICON_NOTE}<span class="truncate">${escapeHtml(displayNote)}</span></div>` : ""}
+            ${badgesHtml ? `<div class="flex flex-wrap gap-1 mb-0.5">${badgesHtml}</div>` : ""}
+            <div class="font-bold text-xs leading-tight break-words ${textStateClass}">${escapeHtml(lesson.teacherName)}</div>
+            ${lesson.subject ? `<div class="text-[11px] opacity-85 truncate leading-tight mt-0.5 ${textStateClass}">${escapeHtml(lesson.subject)}</div>` : ""}
+            ${displayNote ? `<div class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/85 text-slate-800 border border-black/10 max-w-full">${ICON_NOTE}<span class="truncate">${escapeHtml(displayNote)}</span></div>` : ""}
           `;
           stack.appendChild(card);
         });
@@ -472,7 +499,187 @@ export function renderTimetable() {
     });
   }
 
+  if (isDayMode) {
+    renderDesktopDayView(filtered, todayName);
+  }
+
   renderMobileView(filtered);
+}
+
+function renderDesktopDayView(filtered, todayName) {
+  const tabsEl = document.getElementById("desktopDayTabs");
+  if (tabsEl) {
+    tabsEl.innerHTML = "";
+    DAYS.forEach(day => {
+      const btn = document.createElement("button");
+      const active = day === state.selectedDesktopDay;
+      const isToday = day === todayName;
+      btn.type = "button";
+      btn.className = `h-9 px-3 rounded-xl text-xs font-bold transition ${
+        active
+          ? "bg-slate-900 text-white shadow-2xs"
+          : isToday
+            ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
+            : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+      }`;
+      btn.textContent = DAY_LABELS[day];
+      btn.onclick = () => {
+        state.selectedDesktopDay = day;
+        renderTimetable();
+      };
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  const dTodayBtn = document.getElementById("desktopTodayBtn");
+  if (dTodayBtn) {
+    const isAlreadyToday = state.selectedDesktopDay === todayName;
+    dTodayBtn.disabled = isAlreadyToday;
+    dTodayBtn.className = isAlreadyToday
+      ? "h-9 px-3 rounded-xl text-xs font-bold border border-slate-200 bg-slate-100 text-slate-400 whitespace-nowrap"
+      : "h-9 px-3 rounded-xl text-xs font-bold border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition whitespace-nowrap";
+  }
+
+  const headEl = document.getElementById("desktopDayHead");
+  const bodyEl = document.getElementById("desktopDayBody");
+  if (!headEl || !bodyEl) return;
+
+  const roomNames = state.roomsList.map(r => r.name);
+  filtered.forEach(l => {
+    if (l.room && !roomNames.includes(l.room)) roomNames.push(l.room);
+  });
+
+  headEl.innerHTML = `
+    <tr class="border-b border-slate-200 text-sm font-bold text-slate-700">
+      <th class="w-20 py-3 px-2 text-center border-r border-slate-200 bg-slate-50 text-xs uppercase tracking-wider">Giờ</th>
+      ${roomNames.map((room, idx) => {
+        const theme = getRoomTheme(room);
+        const border = idx === roomNames.length - 1 ? "" : "border-r border-slate-200";
+        return `<th class="py-3 px-3 text-center ${border} bg-slate-50">
+          <span class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-800">
+            <span class="w-2.5 h-2.5 rounded-full border ${theme.dot}"></span>
+            <span>${escapeHtml(room)}</span>
+          </span>
+        </th>`;
+      }).join("")}
+    </tr>
+  `;
+
+  const ROW_HEIGHT_PX = 46;
+  const dayLessons = filtered.filter(l => l.day === state.selectedDesktopDay);
+  bodyEl.innerHTML = "";
+
+  // Gom lịch bắt đầu theo từng phòng và chỉ số dòng giờ để tính rowSpan chính xác
+  const startMap = new Map();
+  roomNames.forEach(room => {
+    const byIdx = new Map();
+    dayLessons
+      .filter(l => l.room === room)
+      .forEach(l => {
+        const idx = HOURS.findIndex(h => Math.abs(h - Number(l.startHour)) < 0.01);
+        if (idx >= 0) {
+          if (!byIdx.has(idx)) byIdx.set(idx, []);
+          byIdx.get(idx).push(l);
+        }
+      });
+    startMap.set(room, byIdx);
+  });
+
+  // Đánh dấu chỉ số dòng tiếp theo chưa bị ô rowSpan phía trên phủ
+  const coveredUntil = {};
+  roomNames.forEach(room => { coveredUntil[room] = 0; });
+
+  HOURS.forEach((hour, rowIdx) => {
+    const tr = document.createElement("tr");
+    tr.style.height = `${ROW_HEIGHT_PX}px`;
+
+    const timeTd = document.createElement("td");
+    timeTd.className = "py-1.5 px-1.5 text-center text-xs font-semibold text-slate-600 bg-slate-50/60 align-top border-b border-r border-slate-200";
+    timeTd.textContent = formatHour(hour);
+    tr.appendChild(timeTd);
+
+    roomNames.forEach((room, roomIdx) => {
+      // Nếu ô này đang bị thẻ lịch kéo dài phía trên gộp thì bỏ qua <td>
+      if (rowIdx < coveredUntil[room]) return;
+
+      const rightBorder = roomIdx === roomNames.length - 1 ? "" : "border-r border-slate-200";
+      const byIdx = startMap.get(room);
+      const startingLessons = byIdx ? (byIdx.get(rowIdx) || []) : [];
+
+      const td = document.createElement("td");
+
+      if (startingLessons.length > 0) {
+        // Tìm dòng bắt đầu kế tiếp trong cùng phòng (vd: ca Tạm thời chèn vào giữa ca Báo nghỉ)
+        let nextStartIdx = HOURS.length;
+        for (let k = rowIdx + 1; k < HOURS.length; k++) {
+          if (byIdx.has(k)) {
+            nextStartIdx = k;
+            break;
+          }
+        }
+        const desiredSpan = Math.max(
+          1,
+          ...startingLessons.map(l => Math.round(Number(l.duration || 1.5) / 0.5))
+        );
+        const span = Math.max(1, Math.min(desiredSpan, nextStartIdx - rowIdx));
+        if (span > 1) td.rowSpan = span;
+        coveredUntil[room] = rowIdx + span;
+
+        td.className = `p-1 align-top border-b border-slate-200 ${rightBorder}`;
+        td.style.height = `${span * ROW_HEIGHT_PX}px`;
+
+        const stack = document.createElement("div");
+        stack.className = "h-full flex flex-col gap-1";
+
+        startingLessons.forEach(lesson => {
+          const card = document.createElement("div");
+          const theme = getRoomTheme(lesson.room);
+          const { endHour, badgesHtml, cardStateClass, textStateClass } = getLessonStatusMeta(lesson);
+          const displayNote = ((lesson.status === "off") && isLessonStatusExpired(lesson)) ? "" : (lesson.note || "");
+
+          card.className = `flex-1 p-2.5 rounded-xl border text-left transition flex flex-col justify-start ${theme.card} ${cardStateClass} ${state.currentUser ? "cursor-pointer shadow-2xs" : ""}`;
+          const isSwapSource = window.getSwapSourceLessonId?.() === lesson.id;
+          if (isSwapSource) {
+            card.classList.add("ring-2", "ring-blue-600", "ring-offset-1");
+          } else if (window.isLessonSwapMode?.()) {
+            card.classList.add("ring-2", "ring-amber-400", "hover:ring-blue-500");
+          }
+          if (state.currentUser) {
+            card.onclick = (e) => {
+              e.stopPropagation();
+              if (window.isLessonSwapMode?.()) {
+                window.handleSwapTargetLessonClick?.(lesson);
+                return;
+              }
+              window.handleLessonCardClick(lesson);
+            };
+          }
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-1.5 mb-0.5">
+              <span class="font-bold text-xs xl:text-sm leading-tight truncate ${textStateClass}">${escapeHtml(lesson.teacherName)}</span>
+              <span class="text-[11px] font-semibold opacity-80 whitespace-nowrap">${formatHour(lesson.startHour)}–${formatHour(endHour)}</span>
+            </div>
+            ${lesson.subject ? `<div class="text-xs opacity-85 truncate ${textStateClass}">${escapeHtml(lesson.subject)}</div>` : ""}
+            ${badgesHtml ? `<div class="flex flex-wrap gap-1 mt-1.5">${badgesHtml}</div>` : ""}
+            ${displayNote ? `<div class="mt-auto pt-1.5"><span class="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-white/85 text-slate-800 border border-black/10 max-w-full">${ICON_NOTE}<span class="truncate">${escapeHtml(displayNote)}</span></span></div>` : ""}
+          `;
+          stack.appendChild(card);
+        });
+        td.appendChild(stack);
+      } else {
+        td.className = `p-1 align-top border-b border-slate-200 ${rightBorder} transition ${state.currentUser ? "hover:bg-emerald-50/50 cursor-pointer" : ""}`;
+        td.style.height = `${ROW_HEIGHT_PX}px`;
+        if (state.currentUser) {
+          td.onclick = () => window.openLessonModal(null, state.selectedDesktopDay, hour, { room });
+        }
+      }
+
+      tr.appendChild(td);
+    });
+
+    bodyEl.appendChild(tr);
+  });
 }
 
 function renderMobileView(filtered) {
@@ -673,6 +880,7 @@ export function renderHistoryList() {
   const ACTION_META = {
     create:  { label: "Đặt mới",   cls: "bg-emerald-100 text-emerald-800" },
     update:  { label: "Chỉnh sửa", cls: "bg-amber-100 text-amber-800" },
+    swap:    { label: "Đổi lịch",  cls: "bg-indigo-100 text-indigo-800" },
     delete:  { label: "Đã xóa",    cls: "bg-red-100 text-red-800" },
     restore: { label: "Khôi phục", cls: "bg-blue-100 text-blue-800" }
   };
@@ -682,7 +890,8 @@ export function renderHistoryList() {
     const meta = ACTION_META[log.action] || ACTION_META.create;
     const snap = log.lesson || {};
     const endHour = Number(snap.startHour || 0) + Number(snap.duration || 1.5);
-    const canRestore = state.currentUser && (log.action === "delete" || log.action === "update") && snap.room;
+    const hasSwapPair = Array.isArray(log.swapPair) && log.swapPair.length === 2;
+    const canRestore = state.currentUser && (log.action === "delete" || log.action === "update" || log.action === "swap") && (snap.room || hasSwapPair);
 
     const card = document.createElement("div");
     card.className = "p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5";

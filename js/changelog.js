@@ -1,7 +1,17 @@
 export const CHANGELOG_ENTRIES = [
   {
-    version: "V2.17",
+    version: "V2.19",
     badge: "Mới nhất",
+    summary: "Tối giản giao diện: bỏ thanh lọc phòng trên điện thoại; thẻ chọn phòng chỉ hiện tên phòng với màu xanh lá (trống) và xám (đã có lịch); rút gọn nút PC thành Tuần / Ngày; bỏ chữ + Đặt khi rê chuột ở ô trống; gộp thẻ lịch học theo thời lượng bằng rowSpan ở chế độ Ngày."
+  },
+  {
+    version: "V2.18",
+    badge: "",
+    summary: "Sửa lỗi Khôi phục sau khi Đổi lịch (hoàn tác đồng thời cả 2 ca qua swapPair); nâng cấp hộp thoại đặt phòng chọn thời gian trước và báo phòng Trống/Đang bận trực quan; thêm chip lọc nhanh Phòng trên điện thoại; thêm chế độ Xem Ngày (theo Phòng) và làm gọn thẻ trên bảng Tuần PC."
+  },
+  {
+    version: "V2.17",
+    badge: "",
     summary: "Cập nhật logic Đổi lịch: chỉ hoán đổi Giáo viên và Môn học giữa 2 ca (cùng hoặc khác ngày), giữ nguyên phòng, thứ/ngày, giờ, thời lượng và các thông tin còn lại; tăng cỡ chữ thông báo toast lên text-base rõ ràng hơn."
   },
   {
