@@ -179,23 +179,52 @@
 
   <!-- Bảng Thời Khóa Biểu Chính -->
   <main id="mainContent" class="max-w-7xl w-full mx-auto px-4 py-4 pb-6 flex-1 transition-all">
-    <!-- Bảng trên máy tính (>= 1024px) -->
-    <div class="hidden lg:block bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div class="overflow-y-auto overflow-x-hidden max-h-[calc(100vh-170px)] timetable-scroll">
+    <!-- Thanh chuyển chế độ xem trên máy tính (>= 1024px) -->
+    <div class="hidden lg:flex items-center justify-between gap-3 mb-3">
+      <div class="inline-flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-2xs">
+        <button id="desktopModeWeekBtn" type="button" onclick="setDesktopViewMode('week')" class="h-9 px-4 rounded-lg text-sm font-bold transition bg-slate-900 text-white">
+          Tuần
+        </button>
+        <button id="desktopModeDayBtn" type="button" onclick="setDesktopViewMode('day')" class="h-9 px-4 rounded-lg text-sm font-bold transition text-slate-600 hover:bg-slate-100">
+          Ngày
+        </button>
+      </div>
+
+      <div id="desktopDayTabsWrap" class="hidden items-center gap-1.5">
+        <div id="desktopDayTabs" class="flex items-center gap-1"></div>
+        <button id="desktopTodayBtn" type="button" onclick="jumpToToday()" class="h-9 px-3 rounded-xl text-xs font-bold border transition whitespace-nowrap">
+          Hôm nay
+        </button>
+      </div>
+    </div>
+
+    <!-- Bảng Tuần trên máy tính (>= 1024px) -->
+    <div id="desktopWeekTableWrap" class="hidden lg:block bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="overflow-y-auto overflow-x-hidden max-h-[calc(100vh-215px)] timetable-scroll">
         <table class="w-full border-collapse table-fixed">
           <thead class="sticky top-0 z-20 bg-slate-50 shadow-2xs">
             <tr class="border-b border-slate-200 text-sm font-bold text-slate-700 uppercase tracking-wider">
-              <th class="w-16 xl:w-20 py-3 px-1.5 text-center border-r border-slate-200 bg-slate-50 text-xs xl:text-sm">Giờ</th>
-              <th id="th-Monday" class="py-3.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 2</th>
-              <th id="th-Tuesday" class="py-3.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 3</th>
-              <th id="th-Wednesday" class="py-3.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 4</th>
-              <th id="th-Thursday" class="py-3.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 5</th>
-              <th id="th-Friday" class="py-3.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 6</th>
-              <th id="th-Saturday" class="py-3.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 7</th>
-              <th id="th-Sunday" class="py-3.5 px-2 text-center bg-slate-50">Chủ Nhật</th>
+              <th class="w-16 xl:w-20 py-2.5 px-1.5 text-center border-r border-slate-200 bg-slate-50 text-xs xl:text-sm">Giờ</th>
+              <th id="th-Monday" class="py-2.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 2</th>
+              <th id="th-Tuesday" class="py-2.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 3</th>
+              <th id="th-Wednesday" class="py-2.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 4</th>
+              <th id="th-Thursday" class="py-2.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 5</th>
+              <th id="th-Friday" class="py-2.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 6</th>
+              <th id="th-Saturday" class="py-2.5 px-2 text-center border-r border-slate-200 bg-slate-50">Thứ 7</th>
+              <th id="th-Sunday" class="py-2.5 px-2 text-center bg-slate-50">Chủ Nhật</th>
             </tr>
           </thead>
           <tbody id="desktopGridBody" class="divide-y divide-slate-200 text-sm"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Bảng Ngày theo Phòng trên máy tính (>= 1024px) -->
+    <div id="desktopDayTableWrap" class="hidden bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="overflow-y-auto overflow-x-auto max-h-[calc(100vh-215px)] timetable-scroll">
+        <table class="w-full border-collapse table-fixed min-w-[760px]">
+          <thead id="desktopDayHead" class="sticky top-0 z-20 bg-slate-50 shadow-2xs"></thead>
+          <tbody id="desktopDayBody" class="text-sm"></tbody>
         </table>
       </div>
     </div>
@@ -443,26 +472,11 @@
       <form onsubmit="saveLesson(event)" class="space-y-3.5">
         <input type="hidden" id="lessonId" />
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Giáo viên</label>
-            <select id="teacherSelectInput" required class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Phòng học</label>
-            <select id="roomSelectInput" required class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Môn học / Lớp</label>
-          <select id="subjectSelectInput" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
-        </div>
-
+        <!-- Bước 1: Chọn Thời gian trước để tự động kiểm tra phòng trống -->
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Thứ</label>
-            <select id="dayInput" class="w-full border border-slate-300 rounded-xl px-2.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <select id="dayInput" onchange="renderRoomAvailabilityChips()" class="w-full border border-slate-300 rounded-xl px-2.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
               <option value="Monday">Thứ 2</option>
               <option value="Tuesday">Thứ 3</option>
               <option value="Wednesday">Thứ 4</option>
@@ -474,17 +488,40 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Bắt đầu</label>
-            <select id="startHourInput" class="w-full border border-slate-300 rounded-xl px-2.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
+            <select id="startHourInput" onchange="renderRoomAvailabilityChips()" class="w-full border border-slate-300 rounded-xl px-2.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Thời lượng</label>
-            <select id="durationInput" class="w-full border border-slate-300 rounded-xl px-2.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <select id="durationInput" onchange="renderRoomAvailabilityChips()" class="w-full border border-slate-300 rounded-xl px-2.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
               <option value="1.5" selected>1t 30p</option>
               <option value="1">1 tiếng</option>
               <option value="2">2 tiếng</option>
               <option value="2.5">2t 30p</option>
               <option value="3">3 tiếng</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Bước 2: Chọn Phòng học trực quan (tự động báo Trống / Đang bận) -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label class="block text-xs font-semibold text-slate-700">Phòng học</label>
+            <span id="roomAvailabilitySummary" class="text-[11px] font-semibold text-slate-500"></span>
+          </div>
+          <select id="roomSelectInput" required class="hidden"></select>
+          <div id="roomAvailabilityChips" class="grid grid-cols-2 gap-2"></div>
+          <p id="roomAvailabilityConflictNote" class="hidden mt-1.5 text-xs text-slate-500"></p>
+        </div>
+
+        <!-- Bước 3: Giáo viên & Môn học -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Giáo viên</label>
+            <select id="teacherSelectInput" required class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Môn học / Lớp</label>
+            <select id="subjectSelectInput" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
           </div>
         </div>
 
@@ -685,7 +722,7 @@
           <div class="rounded-xl bg-slate-50 border border-slate-100 p-3.5 space-y-2.5 text-sm">
             <div class="flex items-center justify-between gap-2">
               <span class="text-slate-500">Phiên bản</span>
-              <span id="creditVersionText" class="font-bold text-slate-900">V2.17</span>
+              <span id="creditVersionText" class="font-bold text-slate-900">V2.19</span>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
               <span class="text-slate-500">Ý tưởng &amp; khởi xướng</span>
@@ -729,10 +766,10 @@
   </div>
 
   <!-- Thanh trạng thái chế độ chọn lịch để đổi giáo viên & môn học -->
-  <div id="lessonSwapBar" class="hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-2xl z-[60] bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700 px-5 py-3.5 items-center justify-between gap-3">
+  <div id="lessonSwapBar" class="hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-xl z-[60] bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700 px-4 py-3 items-center justify-between gap-3">
     <div class="min-w-0 flex-1">
-      <p class="text-xs sm:text-sm font-bold uppercase tracking-wide text-amber-300">Đang chọn lịch để đổi GV &amp; môn</p>
-      <p id="lessonSwapDesc" class="text-sm sm:text-base text-slate-100 line-clamp-2 leading-snug mt-0.5">Chạm vào một lịch học khác (cùng hoặc khác ngày) để đổi giáo viên và môn học.</p>
+      <p class="text-[11px] font-bold uppercase tracking-wide text-amber-300">Đang chọn lịch để đổi GV &amp; môn</p>
+      <p id="lessonSwapDesc" class="text-xs sm:text-sm text-slate-100 line-clamp-2 leading-snug mt-0.5">Chạm vào một lịch học khác (cùng hoặc khác ngày) để đổi giáo viên và môn học.</p>
     </div>
     <button type="button" onclick="cancelLessonSwapMode()" class="h-10 px-4 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-sm font-bold shrink-0 transition">
       Thoát
